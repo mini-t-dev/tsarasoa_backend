@@ -1,0 +1,70 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const dotenv = require('dotenv');
+const { sequelize } = require('./models');
+
+// Load environment variables
+dotenv.config();
+
+// Initialize Express app
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(helmet());
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || 'http://localhost:3001',
+  credentials: true
+}));
+app.use(morgan('dev'));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/utilisateurs', require('./routes/utilisateurs.routes'));
+app.use('/api/chambres', require('./routes/chambres.routes'));
+app.use('/api/clients', require('./routes/clients.routes'));
+app.use('/api/reservations', require('./routes/reservations.routes'));
+app.use('/api/prestations', require('./routes/prestations.routes'));
+app.use('/api/cuisine', require('./routes/cuisine.routes'));
+app.use('/api/chantier', require('./routes/chantier.routes'));
+app.use('/api/buanderie', require('./routes/buanderie.routes'));
+app.use('/api/rh', require('./routes/rh.routes'));
+app.use('/api/comptabilite', require('./routes/comptabilite.routes'));
+
+// Root route
+app.get('/', (req, res) => {
+  res.json({ message: 'Bienvenue sur l\'API de Tsarasoa Lodge' });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  const statusCode = err.statusCode || 500;
+  console.error(err.message, err.stack);
+  res.status(statusCode).json({ 
+    message: err.message,
+    stack: process.env.NODE_ENV === 'production' ? '🥞' : err.stack
+  });
+});
+
+// Start server
+const startServer = async () => {
+  try {
+    // Sync database
+    await sequelize.sync({ alter: process.env.NODE_ENV === 'development' });
+    console.log('Database synced successfully');
+
+    // Start the server
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('Unable to start server:', error);
+    process.exit(1);
+  }
+};
+
+startServer();

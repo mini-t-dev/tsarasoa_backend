@@ -1,0 +1,283 @@
+Cahier des charges fonctionnel
+1. Présentation Générale
+1.1. Nom du projet
+Plateforme de gestion intégrée – Tsarasoa Lodge
+1.2. Contexte et objectifs
+Face à une gestion multiservice croissante, Tsarasoa Lodge souhaite digitaliser et centraliser les activités quotidiennes de ses pôles opérationnels afin d’améliorer la productivité, la traçabilité, et la communication interne.
+1.3. Objectif principal
+Créer une application web responsive pour gérer de manière intégrée :
+L’hébergement
+
+
+La cuisine
+
+
+Le chantier
+
+
+La buanderie
+
+
+Les ressources humaines
+
+
+La comptabilité
+
+
+1.4. Bénéfices attendus
+✅ Gain de temps et réduction des erreurs humaines
+
+
+✅ Meilleure traçabilité des ressources et opérations
+
+
+✅ Vision globale et en temps réel des activités
+
+
+✅ Amélioration de la communication interne
+
+
+✅ Meilleure satisfaction client
+
+
+
+2. Modules Fonctionnels
+A. Logistique & Stock – Cuisine
+Fonctionnalités principales :
+Gestion des stocks d’ingrédients (entrées/sorties)
+
+
+Alertes de seuil minimum personnalisables par produit
+
+
+Fiches recettes (ingrédients, coût, marge) (optionnel)
+
+
+Planning d’approvisionnement (hebdo/mensuel)
+
+
+Suivi historique des consommations par période
+
+
+Gestion des périssables (péremption, rotation, unités personnalisées)
+
+
+Option de Demande de réapprovisionnement envoyée aux gérants
+
+
+Liaison avec le module comptabilité (factures, devis, bons de livraison)
+
+
+Mécanismes spécifiques :
+Liaison avec le Profil Client du module Hébergement pour adapter les plats aux régimes clients
+
+
+
+B. Logistique – Chantier
+Fonctionnalités principales :
+Gestion des matériaux (entrée/sortie)
+
+
+Suivi des consommations journalières
+
+
+Vue globale des projets de construction en cours
+
+
+Historique des projets réalisés
+
+
+Gestion des stocks d’outils et matériels
+
+
+Répartition du matériel entre plusieurs chantiers
+
+
+Liaison avec la comptabilité (factures, devis, bons)
+
+
+Mécanismes spécifiques :
+Suivi d’état et historique du matériel utilisé
+
+
+
+C. Accueil, Réservations & Buanderie
+Fonctionnalités principales :
+Gestion des réservations (en ligne, physique, via partenaires)
+
+
+Agenda de disponibilité des chambres
+
+
+Fiches clients + historique des séjours
+
+
+Prestations annexes (massages, excursions, petit-déjeuner…)
+
+
+Enregistrement check-in / check-out
+
+
+Planification des cycles buanderie par chambre
+
+
+Statistiques (occupation, durée de séjour, sources de réservation)
+
+
+Relances automatiques + emails de confirmation
+
+
+Journal comptable automatisé
+
+
+Mécanismes spécifiques :
+Paiement en ligne (mobile money, virement)
+
+
+Planification des activités sur site (rando, camping…)
+
+
+Génération automatique de factures clients
+
+
+
+D. Ressources Humaines
+Fonctionnalités principales :
+Dossiers personnels (identité, fonction, contrat, salaire)
+
+
+Pointage des employés
+
+
+Suivi des heures travaillées
+
+
+Gestion des plannings hebdomadaires
+
+
+Suivi des congés et absences
+
+
+Gestion des avances et acomptes
+
+
+Calcul automatique des paies
+
+
+Mécanismes spécifiques :
+Génération automatique de bulletins de paie
+
+
+
+E. Comptabilité
+Fonctionnalités principales :
+Dashboard en temps réel (recettes, dépenses, profits)
+
+
+Facturation clients/fournisseurs
+
+
+Suivi des paiements (encaissés/en attente/en retard)
+
+
+Journal comptable (ventes, salaires, achats)
+
+
+Export des données
+
+
+Statistiques financières par activité (hébergement, cuisine, chantier…)
+
+
+Mécanismes spécifiques :
+Mode de comptabilité simplifiée (option)
+
+
+Génération automatique de rapports PDF (hebdo, mensuel, annuel)
+
+
+
+3. Aspects Techniques
+3.1. Architecture technique
+Web App responsive (PC/tablette/smartphone)
+
+
+Version mobile allégée
+
+
+Hébergement cloud sécurisé
+
+
+Interface multilingue (à confirmer)
+
+
+Authentification multi-utilisateur
+
+
+Rôles : Administrateur, Utilisateur, Stagiaire (optionnel)
+
+
+3.2. Sécurité & Confidentialité
+Sauvegardes automatiques quotidiennes + à chaque reconnexion réseau
+
+
+Journalisation complète des activités utilisateurs (logs d’audit)
+
+
+Connexions sécurisées (HTTPS, authentification forte, sessions)
+
+
+
+4. Formation & Support
+4.1. Formation
+Formation initiale pour chaque profil utilisateur (admin, cuisinier, responsable chantier, etc.)
+
+
+4.2. Documentation
+Guide utilisateur PDF
+
+
+Version en ligne intégrée à la plateforme
+
+
+4.3. Support & Maintenance
+Assistance technique disponible (jours ouvrables / 24h ?)
+
+
+Maintenance corrective et évolutive pendant 12 mois
+
+
+
+5. Contraintes et Livrables
+5.1. Contraintes
+Doit fonctionner hors connexion avec synchronisation dès que le réseau est disponible (optionnel)
+
+
+Interface ergonomique, simple pour des utilisateurs non experts
+
+
+Adaptabilité au futur développement de nouvelles activités (scalabilité)
+
+
+5.2. Livrables attendus
+Application web (et version mobile allégée)
+
+
+Base de données opérationnelle
+
+
+Documentation technique & utilisateur
+
+
+Rapports de test et validation
+
+
+Formation de l’équipe
+
+
+Support pendant 12 mois
+
+
+
+
+

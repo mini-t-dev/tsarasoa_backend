@@ -1,0 +1,109 @@
+const { Sequelize } = require('sequelize');
+const dbConfig = require('../config/db.config.js');
+
+// Create Sequelize instance
+const sequelize = new Sequelize(
+  dbConfig.DB,
+  dbConfig.USER,
+  dbConfig.PASSWORD,
+  {
+    host: dbConfig.HOST,
+    dialect: dbConfig.dialect,
+    port: dbConfig.PORT,
+    operatorsAliases: 0,
+    pool: dbConfig.pool,
+    logging: dbConfig.logging,
+  }
+);
+
+// Initialize models object
+const db = {};
+
+db.Sequelize = Sequelize;
+db.sequelize = sequelize;
+
+// Import models
+db.utilisateurs = require('./utilisateur.model.js')(sequelize, Sequelize);
+db.chambres = require('./chambre.model.js')(sequelize, Sequelize);
+db.clients = require('./client.model.js')(sequelize, Sequelize);
+db.reservations = require('./reservation.model.js')(sequelize, Sequelize);
+db.prestations = require('./prestation.model.js')(sequelize, Sequelize);
+db.ingredients = require('./ingredient.model.js')(sequelize, Sequelize);
+db.mouvementsStock = require('./mouvement-stock.model.js')(sequelize, Sequelize);
+db.demandesStock = require('./demande-stock.model.js')(sequelize, Sequelize);
+db.projetsChantier = require('./projet-chantier.model.js')(sequelize, Sequelize);
+db.materiaux = require('./materiau.model.js')(sequelize, Sequelize);
+db.consommationChantier = require('./consommation-chantier.model.js')(sequelize, Sequelize);
+db.outillages = require('./outillage.model.js')(sequelize, Sequelize);
+db.buanderie = require('./buanderie.model.js')(sequelize, Sequelize);
+db.employes = require('./employe.model.js')(sequelize, Sequelize);
+db.pointages = require('./pointage.model.js')(sequelize, Sequelize);
+db.conges = require('./conge.model.js')(sequelize, Sequelize);
+db.avances = require('./avance.model.js')(sequelize, Sequelize);
+db.bulletinsPaie = require('./bulletin-paie.model.js')(sequelize, Sequelize);
+db.factures = require('./facture.model.js')(sequelize, Sequelize);
+db.transaction = require('./transaction.model.js')(sequelize, Sequelize);
+db.journalComptable = require('./journal-comptable.model.js')(sequelize, Sequelize);
+
+// Define associations
+// Utilisateurs - DemandesStock
+db.utilisateurs.hasMany(db.demandesStock, { foreignKey: 'utilisateur_id' });
+db.demandesStock.belongsTo(db.utilisateurs, { foreignKey: 'utilisateur_id' });
+
+// Clients - Reservations
+db.clients.hasMany(db.reservations, { foreignKey: 'client_id' });
+db.reservations.belongsTo(db.clients, { foreignKey: 'client_id' });
+
+// Clients - Factures
+db.clients.hasMany(db.factures, { foreignKey: 'client_id' });
+db.factures.belongsTo(db.clients, { foreignKey: 'client_id' });
+
+// Factures - Transactions
+db.factures.hasMany(db.transaction, { foreignKey: 'facture_id', as: 'transactions' });
+db.transaction.belongsTo(db.factures, { foreignKey: 'facture_id', as: 'facture' });
+
+// Chambres - Reservations
+db.chambres.hasMany(db.reservations, { foreignKey: 'chambre_id' });
+db.reservations.belongsTo(db.chambres, { foreignKey: 'chambre_id' });
+
+// Chambres - Buanderie
+db.chambres.hasMany(db.buanderie, { foreignKey: 'chambre_id' });
+db.buanderie.belongsTo(db.chambres, { foreignKey: 'chambre_id' });
+
+// Reservations - Prestations
+db.reservations.hasMany(db.prestations, { foreignKey: 'reservation_id' });
+db.prestations.belongsTo(db.reservations, { foreignKey: 'reservation_id' });
+
+// Ingredients - MouvementsStock
+db.ingredients.hasMany(db.mouvementsStock, { foreignKey: 'ingredient_id' });
+db.mouvementsStock.belongsTo(db.ingredients, { foreignKey: 'ingredient_id' });
+
+// Ingredients - DemandesStock
+db.ingredients.hasMany(db.demandesStock, { foreignKey: 'ingredient_id' });
+db.demandesStock.belongsTo(db.ingredients, { foreignKey: 'ingredient_id' });
+
+// ProjetsChantier - ConsommationChantier
+db.projetsChantier.hasMany(db.consommationChantier, { foreignKey: 'projet_id' });
+db.consommationChantier.belongsTo(db.projetsChantier, { foreignKey: 'projet_id' });
+
+// Materiaux - ConsommationChantier
+db.materiaux.hasMany(db.consommationChantier, { foreignKey: 'materiau_id' });
+db.consommationChantier.belongsTo(db.materiaux, { foreignKey: 'materiau_id' });
+
+// Employes - Pointages
+db.employes.hasMany(db.pointages, { foreignKey: 'employe_id' });
+db.pointages.belongsTo(db.employes, { foreignKey: 'employe_id' });
+
+// Employes - Conges
+db.employes.hasMany(db.conges, { foreignKey: 'employe_id' });
+db.conges.belongsTo(db.employes, { foreignKey: 'employe_id' });
+
+// Employes - Avances
+db.employes.hasMany(db.avances, { foreignKey: 'employe_id' });
+db.avances.belongsTo(db.employes, { foreignKey: 'employe_id' });
+
+// Employes - BulletinsPaie
+db.employes.hasMany(db.bulletinsPaie, { foreignKey: 'employe_id' });
+db.bulletinsPaie.belongsTo(db.employes, { foreignKey: 'employe_id' });
+
+module.exports = db; 

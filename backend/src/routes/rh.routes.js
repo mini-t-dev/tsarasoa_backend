@@ -1,0 +1,32 @@
+const express = require('express');
+const router = express.Router();
+const rhController = require('../controllers/rh.controller');
+
+// Employee Routes
+router.post('/employes', rhController.createEmploye);
+router.get('/employes', rhController.getAllEmployes);
+router.get('/employes/:id', rhController.getEmployeById);
+router.put('/employes/:id', rhController.updateEmploye);
+
+// Attendance Routes
+router.post('/pointages', rhController.createPointage);
+router.get('/pointages/:employeId', rhController.getPointagesByEmploye);
+
+// Leave Routes
+router.post('/conges', rhController.createConge);
+router.get('/conges/:employeId', rhController.getCongesByEmploye);
+router.put('/conges/:id', rhController.updateConge);
+
+// Advance Routes
+router.post('/avances', rhController.createAvance);
+router.get('/avances/:employeId', rhController.getAvancesByEmploye);
+
+// Payroll Routes
+router.post('/bulletins', rhController.createBulletinPaie);
+router.get('/bulletins/:employeId', rhController.getBulletinsByEmploye);
+router.put('/bulletins/:id', rhController.updateBulletinPaie);
+
+// HR Reports
+router.get('/stats/:employeId', rhController.getEmployeStats);
+
+module.exports = router; 
