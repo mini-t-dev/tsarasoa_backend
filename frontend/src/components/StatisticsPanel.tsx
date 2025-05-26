@@ -1,53 +1,46 @@
 import React from 'react';
 import { ArrowUp, ArrowDown } from 'lucide-react';
-import CircularProgress from './CircularProgress';
+import ProgressCircle from './ProgressCircle';
 
 const StatisticsPanel: React.FC = () => {
   return (
-    <div className="rounded-2xl backdrop-blur-md bg-white/40 p-4 h-[calc(100%-1rem)]">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-2">
-        <h2 className="text-xl font-semibold text-white">Quelques Statistiques ...</h2>
-        
-        <div className="flex flex-col sm:flex-row gap-2 mt-2 md:mt-0">
-          <div className="flex items-center gap-2 bg-white/20 backdrop-blur-md rounded-xl px-3 py-1.5">
-            <ArrowUp className="w-4 h-4 text-emerald-400" />
-            <div>
-              <div className="text-sm font-medium">$01</div>
-              <div className="text-xs opacity-70">4700Ar</div>
-            </div>
+    <div className=" flex flex-row items-center justify-between w-full h-full p-20">
+      {/* Bloc titre */}
+      <div className="flex-1 min-w-[220px]">
+        <h2 className="text-5xl font-extrabold text-white leading-tight">
+          Quelques<br />Statistiques ...
+        </h2>
+      </div>
+
+      {/* Bloc stats flèches */}
+      <div className="flex flex-col gap-6 items-center mx-8 self-center justify-center mr-20">
+        <div className="flex items-center gap-3 rounded-xl px-4 py-2 min-w-[90px]">
+          <span className="flex items-center justify-center w-10 h-10 rounded-full bg-white">
+            <ArrowUp className="w-10 h-10 text-cyan-400" />
+          </span>
+          <div>
+            <div className="text-xl font-bold text-black">$01</div>
+            <div className="text-xl opacity-70 text-black">4700Ar</div>
           </div>
-          
-          <div className="flex items-center gap-2 bg-white/20 backdrop-blur-md rounded-xl px-3 py-1.5">
-            <ArrowDown className="w-4 h-4 text-rose-400" />
-            <div>
-              <div className="text-sm font-medium">€01</div>
-              <div className="text-xs opacity-70">5070Ar</div>
-            </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl px-4 py-2 min-w-[90px]">
+          <span className="flex items-center justify-center w-10 h-10 rounded-full bg-white">
+            <ArrowDown className="w-10 h-10 text-rose-400" />
+          </span>
+          <div>
+            <div className="text-xl font-bold text-black">€01</div>
+            <div className="text-xl opacity-70 text-black">5070Ar</div>
           </div>
         </div>
       </div>
-      
-      <div className="flex flex-wrap justify-center items-center gap-8 mt-4">
-        <div className="text-center">
-          <CircularProgress 
-            percentage={65} 
-            size={100} 
-            strokeWidth={8} 
-            color="text-emerald-400"
-            label=""
-          />
-          <div className="mt-2 text-sm font-medium">Stock Cuisine</div>
+
+      {/* Bloc graphiques */}
+      <div className="flex flex-row gap-8 items-center">
+        <div className="flex flex-col items-center">
+          <ProgressCircle value={65} color="#00ff99" label="Stock Cuisine" />
         </div>
-        
-        <div className="text-center">
-          <CircularProgress 
-            percentage={85} 
-            size={100} 
-            strokeWidth={8} 
-            color="text-purple-500"
-            label=""
-          />
-          <div className="mt-2 text-sm font-medium">Présence</div>
+        <div className="flex flex-col items-center">
+          <ProgressCircle value={85} color="#ff00ff" label="Présence" />
         </div>
       </div>
     </div>

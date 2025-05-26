@@ -4,6 +4,7 @@ import AttendancePanel from './AttendancePanel';
 import CalendarPanel from './CalendarPanel';
 import LogisticsPanel from './LogisticsPanel';
 import CashRegisterPanel from './CashRegisterPanel';
+import StatisticsPanel from './StatisticsPanel';
 import backgroundImage from '../assets/bg.png';
 import Profil from '../assets/Profil.png';
 
@@ -35,21 +36,21 @@ const Dashboard: React.FC = () => {
         backgroundAttachment: 'fixed'
       }}
     >
-      <div className="flex justify-center items-center min-h-screen p-6">
-        <div className="w-full h-full max-h-[calc(90vh-2rem)] max-w-[calc(90vw-2rem)] rounded-[3rem] overflow-hidden backdrop-blur-xl bg-white/20 border-4 border-white/50 flex flex-col md:flex-row">
+      <div className="flex justify-center items-center min-h-screen p-[2%]">
+        <div className="w-[96%] h-[96%] max-h-[90vh] rounded-[3rem] overflow-hidden backdrop-blur-xl bg-white/20 border-4 border-white/50 flex flex-col md:flex-row">
           {/* Sidebar */}
-          <div className="w-full md:w-80 backdrop-blur-md bg-white/10 rounded-[3rem] p-4 border-r-4 border-white/50">
-            <div className="h-full flex flex-col justify-between items-center gap-4 p-8">
-              <div className="flex items-center flex-col h-full mt-10">
+          <div className="w-full md:w-[25%] backdrop-blur-md bg-white/10 rounded-[3rem] p-[2%] border-r-4 border-white/50">
+            <div className="h-full flex flex-col justify-between items-center gap-[2%] p-[5%]">
+              <div className="flex items-center flex-col h-full mt-[5%]">
                 {/* Profile Section */}
-                <div className="flex flex-col items-center text-center p-4 mb-8">
-                    <img src={Profil} alt="Profil" className="w-24 h-24 mb-8 rounded-full" />
+                <div className="flex flex-col items-center text-center p-[3%] mb-[5%]">
+                  <img src={Profil} alt="Profil" className="w-[30%] aspect-square mb-[8%] rounded-full" />
                   <h3 className="text-xl font-semibold">Salut Michel,</h3>
                   <p className="text-sm opacity-70 cursor-pointer">Clique ici pour configurer ton Profil</p>
                 </div>
                 
                 {/* Navigation */}
-                <div className="text-lg space-y-4 cursor-pointer">
+                <div className="text-lg space-y-[4%] cursor-pointer w-full">
                   <NavItem icon={<Home />} label="Reception" isActive />
                   <NavItem icon={<Utensils />} label="Cuisine" />
                   <NavItem icon={<HardHat />} label="Chantier" />
@@ -59,9 +60,9 @@ const Dashboard: React.FC = () => {
                 </div>
                 
                 {/* Footer */}
-                <div className="mt-auto pt-6 text-center">
-                  <div className="w-12 h-12 mx-auto bg-white/20 rounded-full backdrop-blur-md flex items-center justify-center mb-2">
-                    <div className="w-8 h-8 rounded-full bg-white/30"></div>
+                <div className="mt-auto pt-[5%] text-center w-full">
+                  <div className="w-[15%] aspect-square mx-auto bg-white/20 rounded-full backdrop-blur-md flex items-center justify-center mb-[2%]">
+                    <div className="w-[80%] aspect-square rounded-full bg-white/30"></div>
                   </div>
                   <p className="text-xs opacity-70">A propos de Polymorph</p>
                 </div>
@@ -70,13 +71,11 @@ const Dashboard: React.FC = () => {
           </div>
           
           {/* Main Content */}
-          <div className="flex-1 p-4 md:p-10 overflow-auto">
-            <div className="grid grid-cols-7 grid-rows-8 gap-4 h-[900px]">
+          <div className="flex-1 p-[2%] overflow-auto">
+            <div className="grid grid-cols-7 grid-rows-8 gap-[2%] h-full">
               {/* Zone 1: Top Left Large Panel */}
-              <div className="col-span-5 row-span-2 rounded-2xl bg-white/20 backdrop-blur-md p-4">
-                <div className="w-full h-full flex items-center justify-center">
-                  <span className="text-white/50">Zone 1</span>
-                </div>
+              <div className="col-span-5 row-span-2 rounded-2xl bg-white/20 backdrop-blur-md">
+                <StatisticsPanel />
               </div>
 
               {/* Zone 2: Middle Left Panel */}
@@ -90,26 +89,26 @@ const Dashboard: React.FC = () => {
               </div>
 
               {/* Zone 4: Bottom Left Large Panel - AttendancePanel */}
-              <div className="col-span-5 row-span-4 col-start-1 row-start-5 rounded-2xl bg-[#8ACBC7]/50 backdrop-blur-md p-4">
+              <div className="col-span-5 row-span-4 col-start-1 row-start-5 rounded-2xl bg-[#8ACBC7]/50 backdrop-blur-md">
                 <AttendancePanel />
               </div>
 
               {/* Zone 5: Top Right Panel */}
-              <div className="col-span-2 col-start-6 row-start-1 rounded-2xl bg-white/20 backdrop-blur-md p-4">
+              <div className="col-span-2 col-start-6 row-start-1 rounded-2xl bg-white/20 backdrop-blur-md">
                 <div className="w-full h-full flex items-center justify-center">
                   <span className="text-white/50">Zone 5</span>
-                  </div>
-                  </div>
+                </div>
+              </div>
 
               {/* Zone 6: Second Top Right Panel */}
-              <div className="col-span-2 col-start-6 row-start-2 rounded-2xl bg-white/20 backdrop-blur-md p-4">
+              <div className="col-span-2 col-start-6 row-start-2 rounded-2xl bg-white/20 backdrop-blur-md">
                 <div className="w-full h-full flex items-center justify-center">
                   <span className="text-white/50">Zone 6</span>
                 </div>
               </div>
 
               {/* Zone 7: Right Tall Panel - CalendarPanel */}
-              <div className="col-span-2 row-span-6 col-start-6 row-start-3 rounded-2xl bg-white/70 backdrop-blur-md p-4">
+              <div className="col-span-2 row-span-6 col-start-6 row-start-3 rounded-2xl bg-white/70 backdrop-blur-md">
                 <CalendarPanel />
               </div>
             </div>
