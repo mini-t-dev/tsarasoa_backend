@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 const db = require('../models');
 const Utilisateur = db.utilisateurs;
 
-// Register a new user
+// Créer un nouvel utilisateur
 exports.register = async (req, res) => {
   try {
     // Check if email already exists

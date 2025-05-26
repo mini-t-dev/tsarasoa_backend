@@ -5,9 +5,7 @@ const DemandeStock = db.demandesStock;
 const Utilisateur = db.utilisateurs;
 const { Op } = db.Sequelize;
 
-// -------------- Ingredients Management --------------
-
-// Create a new ingredient
+// Créer un nouvel ingrédient
 exports.createIngredient = async (req, res) => {
   try {
     const newIngredient = await Ingredient.create(req.body);
@@ -19,7 +17,7 @@ exports.createIngredient = async (req, res) => {
   }
 };
 
-// Get all ingredients
+// Get tous les ingrédients
 exports.findAllIngredients = async (req, res) => {
   try {
     const ingredients = await Ingredient.findAll();
@@ -31,7 +29,7 @@ exports.findAllIngredients = async (req, res) => {
   }
 };
 
-// Get ingredients below minimum threshold
+// Get les ingrédients en dessous du seuil minimum
 exports.findLowStock = async (req, res) => {
   try {
     const ingredients = await Ingredient.findAll({
@@ -50,7 +48,7 @@ exports.findLowStock = async (req, res) => {
   }
 };
 
-// Get ingredient by ID
+// Get un ingrédient par son ID
 exports.findIngredientById = async (req, res) => {
   const { id } = req.params;
   
@@ -69,7 +67,7 @@ exports.findIngredientById = async (req, res) => {
   }
 };
 
-// Update ingredient
+// Update un ingrédient
 exports.updateIngredient = async (req, res) => {
   const { id } = req.params;
   
@@ -90,7 +88,7 @@ exports.updateIngredient = async (req, res) => {
   }
 };
 
-// Delete ingredient
+// Delete un ingrédient
 exports.deleteIngredient = async (req, res) => {
   const { id } = req.params;
   
@@ -113,7 +111,7 @@ exports.deleteIngredient = async (req, res) => {
 
 // -------------- Stock Movements --------------
 
-// Record a stock movement (in or out)
+// Enregistrer un mouvement de stock (entrée ou sortie)
 exports.recordStockMovement = async (req, res) => {
   const { ingredient_id, type, quantite, description } = req.body;
   

@@ -47,63 +47,155 @@ db.journalComptable = require('./journal-comptable.model.js')(sequelize, Sequeli
 
 // Define associations
 // Utilisateurs - DemandesStock
-db.utilisateurs.hasMany(db.demandesStock, { foreignKey: 'utilisateur_id' });
-db.demandesStock.belongsTo(db.utilisateurs, { foreignKey: 'utilisateur_id' });
+db.utilisateurs.hasMany(db.demandesStock, { 
+  foreignKey: 'utilisateur_id',
+  indexes: false 
+});
+db.demandesStock.belongsTo(db.utilisateurs, { 
+  foreignKey: 'utilisateur_id',
+  indexes: false 
+});
 
 // Clients - Reservations
-db.clients.hasMany(db.reservations, { foreignKey: 'client_id' });
-db.reservations.belongsTo(db.clients, { foreignKey: 'client_id' });
+db.clients.hasMany(db.reservations, { 
+  foreignKey: 'client_id',
+  indexes: false 
+});
+db.reservations.belongsTo(db.clients, { 
+  foreignKey: 'client_id',
+  indexes: false 
+});
 
 // Clients - Factures
-db.clients.hasMany(db.factures, { foreignKey: 'client_id' });
-db.factures.belongsTo(db.clients, { foreignKey: 'client_id' });
+db.clients.hasMany(db.factures, { 
+  foreignKey: 'client_id',
+  indexes: false 
+});
+db.factures.belongsTo(db.clients, { 
+  foreignKey: 'client_id',
+  indexes: false 
+});
 
 // Factures - Transactions
-db.factures.hasMany(db.transaction, { foreignKey: 'facture_id', as: 'transactions' });
-db.transaction.belongsTo(db.factures, { foreignKey: 'facture_id', as: 'facture' });
+db.factures.hasMany(db.transaction, { 
+  foreignKey: 'facture_id', 
+  as: 'transactions',
+  indexes: false 
+});
+db.transaction.belongsTo(db.factures, { 
+  foreignKey: 'facture_id', 
+  as: 'facture',
+  indexes: false 
+});
 
 // Chambres - Reservations
-db.chambres.hasMany(db.reservations, { foreignKey: 'chambre_id' });
-db.reservations.belongsTo(db.chambres, { foreignKey: 'chambre_id' });
+db.chambres.hasMany(db.reservations, { 
+  foreignKey: 'chambre_id',
+  indexes: false 
+});
+db.reservations.belongsTo(db.chambres, { 
+  foreignKey: 'chambre_id',
+  indexes: false 
+});
 
 // Chambres - Buanderie
-db.chambres.hasMany(db.buanderie, { foreignKey: 'chambre_id' });
-db.buanderie.belongsTo(db.chambres, { foreignKey: 'chambre_id' });
+db.chambres.hasMany(db.buanderie, { 
+  foreignKey: 'chambre_id',
+  indexes: false 
+});
+db.buanderie.belongsTo(db.chambres, { 
+  foreignKey: 'chambre_id',
+  indexes: false 
+});
 
 // Reservations - Prestations
-db.reservations.hasMany(db.prestations, { foreignKey: 'reservation_id' });
-db.prestations.belongsTo(db.reservations, { foreignKey: 'reservation_id' });
+db.reservations.hasMany(db.prestations, { 
+  foreignKey: 'reservation_id',
+  indexes: false 
+});
+db.prestations.belongsTo(db.reservations, { 
+  foreignKey: 'reservation_id',
+  indexes: false 
+});
 
 // Ingredients - MouvementsStock
-db.ingredients.hasMany(db.mouvementsStock, { foreignKey: 'ingredient_id' });
-db.mouvementsStock.belongsTo(db.ingredients, { foreignKey: 'ingredient_id' });
+db.ingredients.hasMany(db.mouvementsStock, { 
+  foreignKey: 'ingredient_id',
+  indexes: false 
+});
+db.mouvementsStock.belongsTo(db.ingredients, { 
+  foreignKey: 'ingredient_id',
+  indexes: false 
+});
 
 // Ingredients - DemandesStock
-db.ingredients.hasMany(db.demandesStock, { foreignKey: 'ingredient_id' });
-db.demandesStock.belongsTo(db.ingredients, { foreignKey: 'ingredient_id' });
+db.ingredients.hasMany(db.demandesStock, { 
+  foreignKey: 'ingredient_id',
+  indexes: false 
+});
+db.demandesStock.belongsTo(db.ingredients, { 
+  foreignKey: 'ingredient_id',
+  indexes: false 
+});
 
 // ProjetsChantier - ConsommationChantier
-db.projetsChantier.hasMany(db.consommationChantier, { foreignKey: 'projet_id' });
-db.consommationChantier.belongsTo(db.projetsChantier, { foreignKey: 'projet_id' });
+db.projetsChantier.hasMany(db.consommationChantier, { 
+  foreignKey: 'projet_id',
+  indexes: false 
+});
+db.consommationChantier.belongsTo(db.projetsChantier, { 
+  foreignKey: 'projet_id',
+  indexes: false 
+});
 
 // Materiaux - ConsommationChantier
-db.materiaux.hasMany(db.consommationChantier, { foreignKey: 'materiau_id' });
-db.consommationChantier.belongsTo(db.materiaux, { foreignKey: 'materiau_id' });
+db.materiaux.hasMany(db.consommationChantier, { 
+  foreignKey: 'materiau_id',
+  indexes: false 
+});
+db.consommationChantier.belongsTo(db.materiaux, { 
+  foreignKey: 'materiau_id',
+  indexes: false 
+});
 
 // Employes - Pointages
-db.employes.hasMany(db.pointages, { foreignKey: 'employe_id' });
-db.pointages.belongsTo(db.employes, { foreignKey: 'employe_id' });
+db.employes.hasMany(db.pointages, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
+db.pointages.belongsTo(db.employes, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
 
 // Employes - Conges
-db.employes.hasMany(db.conges, { foreignKey: 'employe_id' });
-db.conges.belongsTo(db.employes, { foreignKey: 'employe_id' });
+db.employes.hasMany(db.conges, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
+db.conges.belongsTo(db.employes, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
 
 // Employes - Avances
-db.employes.hasMany(db.avances, { foreignKey: 'employe_id' });
-db.avances.belongsTo(db.employes, { foreignKey: 'employe_id' });
+db.employes.hasMany(db.avances, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
+db.avances.belongsTo(db.employes, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
 
 // Employes - BulletinsPaie
-db.employes.hasMany(db.bulletinsPaie, { foreignKey: 'employe_id' });
-db.bulletinsPaie.belongsTo(db.employes, { foreignKey: 'employe_id' });
+db.employes.hasMany(db.bulletinsPaie, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
+db.bulletinsPaie.belongsTo(db.employes, { 
+  foreignKey: 'employe_id',
+  indexes: false 
+});
 
 module.exports = db; 

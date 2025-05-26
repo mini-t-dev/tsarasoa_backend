@@ -5,7 +5,7 @@ const Conge = db.conges;
 const Avance = db.avances;
 const BulletinPaie = db.bulletinsPaies;
 
-// Employee Controllers
+// Créer un nouvel employé
 exports.createEmploye = async (req, res) => {
   try {
     const employe = await Employe.create(req.body);
@@ -15,6 +15,7 @@ exports.createEmploye = async (req, res) => {
   }
 };
 
+// Get tous les employés
 exports.getAllEmployes = async (req, res) => {
   try {
     const employes = await Employe.findAll();
@@ -24,6 +25,7 @@ exports.getAllEmployes = async (req, res) => {
   }
 };
 
+// Get un employé par son ID
 exports.getEmployeById = async (req, res) => {
   try {
     const employe = await Employe.findByPk(req.params.id);
@@ -36,6 +38,7 @@ exports.getEmployeById = async (req, res) => {
   }
 };
 
+// Update un employé
 exports.updateEmploye = async (req, res) => {
   try {
     const employe = await Employe.findByPk(req.params.id);
@@ -49,7 +52,7 @@ exports.updateEmploye = async (req, res) => {
   }
 };
 
-// Attendance Controllers
+// Créer un nouveau pointage
 exports.createPointage = async (req, res) => {
   try {
     const pointage = await Pointage.create(req.body);
@@ -59,6 +62,7 @@ exports.createPointage = async (req, res) => {
   }
 };
 
+// Get les pointages par employé
 exports.getPointagesByEmploye = async (req, res) => {
   try {
     const pointages = await Pointage.findAll({
@@ -71,7 +75,7 @@ exports.getPointagesByEmploye = async (req, res) => {
   }
 };
 
-// Leave Controllers
+// Créer un nouveau congé
 exports.createConge = async (req, res) => {
   try {
     const conge = await Conge.create(req.body);
@@ -81,6 +85,7 @@ exports.createConge = async (req, res) => {
   }
 };
 
+// Get les congés par employé
 exports.getCongesByEmploye = async (req, res) => {
   try {
     const conges = await Conge.findAll({
@@ -93,6 +98,7 @@ exports.getCongesByEmploye = async (req, res) => {
   }
 };
 
+// Update un congé
 exports.updateConge = async (req, res) => {
   try {
     const conge = await Conge.findByPk(req.params.id);
@@ -106,7 +112,7 @@ exports.updateConge = async (req, res) => {
   }
 };
 
-// Advance Controllers
+// Créer une nouvelle avance
 exports.createAvance = async (req, res) => {
   try {
     const avance = await Avance.create(req.body);
@@ -116,6 +122,7 @@ exports.createAvance = async (req, res) => {
   }
 };
 
+// Get les avances par employé
 exports.getAvancesByEmploye = async (req, res) => {
   try {
     const avances = await Avance.findAll({

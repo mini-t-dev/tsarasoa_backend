@@ -1,7 +1,7 @@
 const db = require('../models');
 const Prestation = db.prestations;
 
-// Create a new prestation
+// Create une nouvelle prestation
 exports.createPrestation = async (req, res) => {
   try {
     const prestation = await Prestation.create(req.body);
@@ -11,7 +11,7 @@ exports.createPrestation = async (req, res) => {
   }
 };
 
-// Get all prestations
+// Get toutes les prestations
 exports.getAllPrestations = async (req, res) => {
   try {
     const prestations = await Prestation.findAll({
@@ -30,7 +30,7 @@ exports.getAllPrestations = async (req, res) => {
   }
 };
 
-// Get prestations by reservation
+// Get les prestations par réservation
 exports.getPrestationsByReservation = async (req, res) => {
   try {
     const prestations = await Prestation.findAll({
@@ -50,7 +50,7 @@ exports.getPrestationsByReservation = async (req, res) => {
   }
 };
 
-// Get prestations by type
+// Get les prestations par type
 exports.getPrestationsByType = async (req, res) => {
   try {
     const prestations = await Prestation.findAll({
@@ -70,7 +70,7 @@ exports.getPrestationsByType = async (req, res) => {
   }
 };
 
-// Update a prestation
+// Update une prestation
 exports.updatePrestation = async (req, res) => {
   try {
     const prestation = await Prestation.findByPk(req.params.id);
@@ -84,7 +84,7 @@ exports.updatePrestation = async (req, res) => {
   }
 };
 
-// Delete a prestation
+// Delete une prestation
 exports.deletePrestation = async (req, res) => {
   try {
     const prestation = await Prestation.findByPk(req.params.id);
@@ -98,7 +98,7 @@ exports.deletePrestation = async (req, res) => {
   }
 };
 
-// Get prestations statistics
+// Get les statistiques des prestations
 exports.getPrestationsStats = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;

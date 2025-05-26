@@ -1,7 +1,7 @@
 const db = require('../models');
 const Client = db.clients;
 
-// Create a new client
+// Créer un nouveau client
 exports.create = async (req, res) => {
   try {
     const newClient = await Client.create(req.body);
@@ -13,7 +13,7 @@ exports.create = async (req, res) => {
   }
 };
 
-// Get all clients
+// Get tous les clients
 exports.findAll = async (req, res) => {
   try {
     const clients = await Client.findAll();
@@ -25,7 +25,7 @@ exports.findAll = async (req, res) => {
   }
 };
 
-// Search clients by name, email or phone
+// Rechercher des clients par nom, email ou téléphone
 exports.search = async (req, res) => {
   const { term } = req.query;
   
@@ -69,7 +69,7 @@ exports.search = async (req, res) => {
   }
 };
 
-// Get client by ID
+// Get un client par son ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
   
@@ -88,7 +88,7 @@ exports.findOne = async (req, res) => {
   }
 };
 
-// Update client
+// Update un client
 exports.update = async (req, res) => {
   const { id } = req.params;
   
@@ -109,7 +109,7 @@ exports.update = async (req, res) => {
   }
 };
 
-// Delete client
+// Delete un client
 exports.delete = async (req, res) => {
   const { id } = req.params;
   

@@ -5,7 +5,7 @@ const Client = db.clients;
 const Prestation = db.prestations;
 const { Op } = db.Sequelize;
 
-// Create a new reservation
+// Create une nouvelle réservation
 exports.create = async (req, res) => {
   try {
     // Check if client exists
@@ -71,7 +71,7 @@ exports.create = async (req, res) => {
   }
 };
 
-// Get all reservations
+// Get toutes les réservations
 exports.findAll = async (req, res) => {
   try {
     const reservations = await Reservation.findAll({
@@ -96,7 +96,7 @@ exports.findAll = async (req, res) => {
   }
 };
 
-// Get reservation by ID
+// Get une réservation par son ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
   
@@ -130,7 +130,7 @@ exports.findOne = async (req, res) => {
   }
 };
 
-// Get reservations by date range
+// Get les réservations par période
 exports.findByDateRange = async (req, res) => {
   const { dateDebut, dateFin } = req.query;
   
@@ -191,7 +191,7 @@ exports.findByDateRange = async (req, res) => {
   }
 };
 
-// Update reservation
+// Update une réservation
 exports.update = async (req, res) => {
   const { id } = req.params;
   
@@ -269,7 +269,7 @@ exports.update = async (req, res) => {
   }
 };
 
-// Delete reservation (set status to cancelled)
+// Delete une réservation (set status to cancelled)
 exports.delete = async (req, res) => {
   const { id } = req.params;
   
@@ -291,7 +291,7 @@ exports.delete = async (req, res) => {
   }
 };
 
-// Add service to reservation
+// Add service à une réservation
 exports.addService = async (req, res) => {
   const { id } = req.params;
   

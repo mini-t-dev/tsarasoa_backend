@@ -5,7 +5,7 @@ const Facture = db.factures;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
 
-// Invoice Controllers
+// Créer une nouvelle facture
 exports.createFacture = async (req, res) => {
   try {
     const facture = await Facture.create(req.body);
@@ -26,6 +26,7 @@ exports.createFacture = async (req, res) => {
   }
 };
 
+// Get toutes les factures
 exports.getAllFactures = async (req, res) => {
   try {
     const factures = await Facture.findAll({

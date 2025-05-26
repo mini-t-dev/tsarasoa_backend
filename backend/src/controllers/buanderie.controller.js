@@ -67,7 +67,7 @@ exports.deleteBuanderie = async (req, res) => {
   }
 };
 
-// Get laundry services by date range
+// Get les services de buanderie par période
 exports.getBuanderiesByDateRange = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
@@ -88,7 +88,7 @@ exports.getBuanderiesByDateRange = async (req, res) => {
   }
 };
 
-// Get laundry services by status
+// Get les services de buanderie par statut
 exports.getBuanderiesByStatus = async (req, res) => {
   try {
     const { statut } = req.query;

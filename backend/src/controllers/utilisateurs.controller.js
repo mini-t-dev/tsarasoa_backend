@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const db = require('../models');
 const Utilisateur = db.utilisateurs;
 
-// Get all users
+// Get tous les utilisateurs
 exports.findAll = async (req, res) => {
   try {
     const users = await Utilisateur.findAll({
@@ -16,7 +16,7 @@ exports.findAll = async (req, res) => {
   }
 };
 
-// Get user by ID
+// Get les utilisateurs par ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
   
@@ -37,7 +37,7 @@ exports.findOne = async (req, res) => {
   }
 };
 
-// Update user
+// Update un utilisateur
 exports.update = async (req, res) => {
   const { id } = req.params;
   
@@ -78,7 +78,7 @@ exports.update = async (req, res) => {
   }
 };
 
-// Delete user
+// Delete un utilisateur  
 exports.delete = async (req, res) => {
   const { id } = req.params;
   

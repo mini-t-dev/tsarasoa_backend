@@ -4,7 +4,7 @@ const Materiau = db.materiaux;
 const ConsommationChantier = db.consommationChantier;
 const Outillage = db.outillages;
 
-// Projet Chantier Controllers
+// Create un nouveau projet
 exports.createProjet = async (req, res) => {
   try {
     const projet = await ProjetChantier.create(req.body);
@@ -14,6 +14,7 @@ exports.createProjet = async (req, res) => {
   }
 };
 
+// Get tous les projets
 exports.getAllProjets = async (req, res) => {
   try {
     const projets = await ProjetChantier.findAll({
@@ -28,6 +29,7 @@ exports.getAllProjets = async (req, res) => {
   }
 };
 
+// Get un projet par son ID
 exports.getProjetById = async (req, res) => {
   try {
     const projet = await ProjetChantier.findByPk(req.params.id, {
@@ -45,6 +47,7 @@ exports.getProjetById = async (req, res) => {
   }
 };
 
+// Update un projet
 exports.updateProjet = async (req, res) => {
   try {
     const projet = await ProjetChantier.findByPk(req.params.id);
@@ -58,6 +61,7 @@ exports.updateProjet = async (req, res) => {
   }
 };
 
+// Delete un projet
 exports.deleteProjet = async (req, res) => {
   try {
     const projet = await ProjetChantier.findByPk(req.params.id);
@@ -71,7 +75,7 @@ exports.deleteProjet = async (req, res) => {
   }
 };
 
-// Materiau Controllers
+// Create un nouveau matériau
 exports.createMateriau = async (req, res) => {
   try {
     const materiau = await Materiau.create(req.body);
@@ -81,6 +85,7 @@ exports.createMateriau = async (req, res) => {
   }
 };
 
+// Get tous les matériaux
 exports.getAllMateriaux = async (req, res) => {
   try {
     const materiaux = await Materiau.findAll();
@@ -90,6 +95,7 @@ exports.getAllMateriaux = async (req, res) => {
   }
 };
 
+// Update un matériau
 exports.updateMateriau = async (req, res) => {
   try {
     const materiau = await Materiau.findByPk(req.params.id);
@@ -103,7 +109,7 @@ exports.updateMateriau = async (req, res) => {
   }
 };
 
-// Consommation Chantier Controllers
+// Créer une nouvelle consommation
 exports.createConsommation = async (req, res) => {
   try {
     const consommation = await ConsommationChantier.create(req.body);
@@ -119,6 +125,7 @@ exports.createConsommation = async (req, res) => {
   }
 };
 
+// Get les consommations par projet
 exports.getConsommationsByProjet = async (req, res) => {
   try {
     const consommations = await ConsommationChantier.findAll({
@@ -134,7 +141,7 @@ exports.getConsommationsByProjet = async (req, res) => {
   }
 };
 
-// Outillage Controllers
+// Créer un nouvel outillage
 exports.createOutillage = async (req, res) => {
   try {
     const outillage = await Outillage.create(req.body);

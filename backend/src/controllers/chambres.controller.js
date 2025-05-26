@@ -2,7 +2,7 @@ const db = require('../models');
 const Chambre = db.chambres;
 const Reservation = db.reservations;
 
-// Create a new room
+// Créer une nouvelle chambre
 exports.create = async (req, res) => {
   try {
     const newChambre = await Chambre.create(req.body);
@@ -14,7 +14,7 @@ exports.create = async (req, res) => {
   }
 };
 
-// Get all rooms
+// Récupérer toutes les chambres
 exports.findAll = async (req, res) => {
   try {
     const chambres = await Chambre.findAll();
@@ -26,7 +26,7 @@ exports.findAll = async (req, res) => {
   }
 };
 
-// Get available rooms for a specific date range
+// Récupérer les chambres disponibles pour une période donnée
 exports.findAvailable = async (req, res) => {
   const { dateDebut, dateFin } = req.query;
   
@@ -37,7 +37,7 @@ exports.findAvailable = async (req, res) => {
   }
   
   try {
-    // Find rooms that are not in reserved rooms for the date range
+    // Trouver les chambres qui ne sont pas réservées pour la période donnée
     const reservedRooms = await Reservation.findAll({
       attributes: ['chambre_id'],
       where: {
@@ -84,7 +84,7 @@ exports.findAvailable = async (req, res) => {
       };
     }
     
-    // Add condition to only return rooms with statut 'disponible'
+    // Ajouter la condition pour ne retourner que les chambres avec le statut 'disponible'
     whereCondition.statut = 'disponible';
     
     const availableRooms = await Chambre.findAll({
@@ -99,7 +99,7 @@ exports.findAvailable = async (req, res) => {
   }
 };
 
-// Get room by ID
+// Récupérer une chambre par son ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
   
@@ -118,7 +118,7 @@ exports.findOne = async (req, res) => {
   }
 };
 
-// Update room
+// Mettre à jour une chambre
 exports.update = async (req, res) => {
   const { id } = req.params;
   
@@ -139,7 +139,7 @@ exports.update = async (req, res) => {
   }
 };
 
-// Delete room
+// Supprimer une chambre
 exports.delete = async (req, res) => {
   const { id } = req.params;
   
