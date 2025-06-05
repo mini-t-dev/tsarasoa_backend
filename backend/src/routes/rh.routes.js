@@ -7,10 +7,13 @@ router.post('/employes', rhController.createEmploye);
 router.get('/employes', rhController.getAllEmployes);
 router.get('/employes/:id', rhController.getEmployeById);
 router.put('/employes/:id', rhController.updateEmploye);
+router.delete('/employes/:id', rhController.deleteEmploye);
 
 // Attendance Routes
+router.get('/employes-with-pointages', rhController.getEmployesWithTodayPointage);
 router.post('/pointages', rhController.createPointage);
 router.get('/pointages/:employeId', rhController.getPointagesByEmploye);
+router.put('/pointages/:id', rhController.updatePointage);
 
 // Leave Routes
 router.post('/conges', rhController.createConge);

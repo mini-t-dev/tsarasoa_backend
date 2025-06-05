@@ -52,6 +52,75 @@ exports.updateEmploye = async (req, res) => {
   }
 };
 
+exports.deleteEmploye = async (req, res) => {
+  try {
+    const employe = await Employe.findByPk(req.params.id);
+    if (!employe) {
+      return res.status(404).json({ message: 'Employé non trouvé' });
+    }
+    
+    await employe.destroy();
+    res.status(200).json({ message: 'Employé supprimé avec succès' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
+// Get tous les employés avec leurs pointages
+exports.getEmployesWithTodayPointage = async (req, res) => {
+  try {
+    // Obtenir la date d'aujourd'hui au format YYYY-MM-DD
+    const today = new Date().toISOString().split('T')[0];
+    
+    const employes = await Employe.findAll({
+      include: [{
+        model: Pointage,
+        where: {
+          date: today
+        },
+        required: false, // LEFT JOIN - inclut les employés même s'ils n'ont pas de pointage aujourd'hui
+        attributes: ['id', 'date', 'heure_arrivee', 'heure_depart', 'commentaire']
+      }],
+      where: {
+        statut: 'actif'
+      },
+      order: [['nom', 'ASC'], ['prenom', 'ASC']]
+    });
+
+    // Transformer les données pour ajouter les paramètres arrived et departed
+    const employesWithStatus = employes.map(employe => {
+      const employeData = employe.toJSON();
+      
+      // Si l'employé a des pointages aujourd'hui
+      if (employeData.pointages && employeData.pointages.length > 0) {
+        employeData.pointages = employeData.pointages.map(pointage => ({
+          ...pointage,
+          arrived: pointage.heure_arrivee !== null,
+          departed: pointage.heure_depart !== null
+        }));
+      } else {
+        employeData.pointages = [{
+          id: null,
+          date: today,
+          heure_arrivee: null,
+          heure_depart: null,
+          commentaire: null,
+          arrived: false,
+          departed: false
+        }];
+      }
+      
+      return employeData;
+    });
+
+    res.json(employesWithStatus);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
 // Créer un nouveau pointage
 exports.createPointage = async (req, res) => {
   try {
@@ -74,6 +143,25 @@ exports.getPointagesByEmploye = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// Mettre à jour un pointage
+exports.updatePointage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+
+    const pointage = await Pointage.findByPk(id);
+    if (!pointage) {
+      return res.status(404).json({ message: 'Pointage non trouvé' });
+    }
+
+    await pointage.update(updateData);
+    res.json(pointage);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
 
 // Créer un nouveau congé
 exports.createConge = async (req, res) => {
