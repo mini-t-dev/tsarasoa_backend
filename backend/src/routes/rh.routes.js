@@ -12,8 +12,12 @@ router.delete('/employes/:id', rhController.deleteEmploye);
 // Attendance Routes
 router.get('/employes-with-pointages', rhController.getEmployesWithTodayPointage);
 router.post('/pointages', rhController.createPointage);
+router.get('/pointages', rhController.getAllPointages);
 router.get('/pointages/:employeId', rhController.getPointagesByEmploye);
 router.put('/pointages/:id', rhController.updatePointage);
+router.get('/statistiques/presence', rhController.getPresenceStatistics);
+router.get('/statistiques/presence/:date', rhController.getPresenceStatisticsByDate);
+
 
 // Leave Routes
 router.post('/conges', rhController.createConge);

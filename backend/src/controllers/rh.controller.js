@@ -162,6 +162,233 @@ exports.updatePointage = async (req, res) => {
   }
 };
 
+exports.getAllPointages = async (req, res) => {
+  try {
+    const pointages = await Pointage.findAll({
+      include: [{
+        model: Employe,
+        as: 'employe',
+        attributes: ['id', 'nom', 'prenom', 'poste']
+      }],
+      order: [['date', 'DESC'], ['heure_arrivee', 'DESC']]
+    });
+
+    const formattedPointages = pointages.map(pointage => ({
+      id: pointage.id,
+      employe: {
+        id: pointage.employe.id,
+        nom: pointage.employe.nom,
+        prenom: pointage.employe.prenom,
+        poste: pointage.employe.poste
+      },
+      date: pointage.date,
+      heure_arrivee: pointage.heure_arrivee,
+      heure_depart: pointage.heure_depart,
+      status: pointage.heure_arrivee ? 'present' : 'absent'
+    }));
+
+    res.json(formattedPointages);
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération des pointages:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors de la récupération des pointages',
+      error: error.message 
+    });
+  }
+};
+
+// Statistiques de présence pour aujourd'hui
+exports.getPresenceStatistics = async (req, res) => {
+  try {
+    const today = new Date();
+    const todayDate = today.toISOString().split('T')[0]; // Format YYYY-MM-DD
+    
+    // Récupérer le nombre total d'employés actifs
+    const totalEmployes = await Employe.count({
+      where: {
+        statut: 'actif'
+      }
+    });
+
+    // Récupérer tous les pointages d'aujourd'hui
+    const pointagesAujourdhui = await Pointage.findAll({
+      where: {
+        date: todayDate
+      },
+      include: [{
+        model: Employe,
+        as: 'employe',
+        attributes: ['id', 'nom', 'prenom', 'poste']
+      }]
+    });
+
+    // Calculer les statistiques
+    const presents = pointagesAujourdhui.filter(p => p.heure_arrivee !== null);
+    const nombrePresents = presents.length;
+    
+    // Compter les retards (arrivée après 8h00)
+    const retards = presents.filter(p => {
+      if (!p.heure_arrivee) return false;
+      const heureArrivee = p.heure_arrivee.split(':');
+      const heures = parseInt(heureArrivee[0]);
+      const minutes = parseInt(heureArrivee[1]);
+      // Retard si arrivée après 8h00
+      return heures > 8 || (heures === 8 && minutes > 0);
+    });
+    const nombreRetards = retards.length;
+
+    // Calculer les absences
+    const nombreAbsents = totalEmployes - nombrePresents;
+    
+    // Calculer le pourcentage de présence
+    const pourcentagePresence = totalEmployes > 0 ? 
+      Math.round((nombrePresents / totalEmployes) * 100) : 0;
+
+    // Préparer la réponse
+    const statistiques = {
+      date: todayDate,
+      total_employes: totalEmployes,
+      presences: {
+        nombre: nombrePresents,
+        pourcentage: pourcentagePresence,
+        format: `${nombrePresents}/${totalEmployes}`
+      },
+      retards: {
+        nombre: nombreRetards,
+        pourcentage: nombrePresents > 0 ? 
+          Math.round((nombreRetards / nombrePresents) * 100) : 0
+      },
+      absences: {
+        nombre: nombreAbsents,
+        pourcentage: totalEmployes > 0 ? 
+          Math.round((nombreAbsents / totalEmployes) * 100) : 0
+      },
+      details: {
+        employes_presents: presents.map(p => ({
+          id: p.employe.id,
+          nom: `${p.employe.prenom} ${p.employe.nom}`,
+          poste: p.employe.poste,
+          heure_arrivee: p.heure_arrivee,
+          heure_depart: p.heure_depart,
+          est_en_retard: retards.some(r => r.id === p.id)
+        })),
+        employes_en_retard: retards.map(p => ({
+          id: p.employe.id,
+          nom: `${p.employe.prenom} ${p.employe.nom}`,
+          poste: p.employe.poste,
+          heure_arrivee: p.heure_arrivee
+        }))
+      }
+    };
+
+    res.json(statistiques);
+
+  } catch (error) {
+    console.error('Erreur lors du calcul des statistiques:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors du calcul des statistiques de présence',
+      error: error.message 
+    });
+  }
+};
+
+// Statistiques de présence pour une date spécifique
+exports.getPresenceStatisticsByDate = async (req, res) => {
+  try {
+    const { date } = req.params; // Format YYYY-MM-DD
+    
+    // Validation de la date
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ 
+        message: 'Format de date invalide. Utilisez YYYY-MM-DD' 
+      });
+    }
+
+    // Récupérer le nombre total d'employés actifs
+    const totalEmployes = await Employe.count({
+      where: {
+        // Ajoutez ici vos conditions pour les employés actifs si nécessaire
+      }
+    });
+
+    // Récupérer tous les pointages pour la date donnée
+    const pointagesDate = await Pointage.findAll({
+      where: {
+        date: date
+      },
+      include: [{
+        model: Employe,
+        as: 'employe',
+        attributes: ['id', 'nom', 'prenom', 'poste']
+      }]
+    });
+
+    // Calculer les statistiques (même logique que pour aujourd'hui)
+    const presents = pointagesDate.filter(p => p.heure_arrivee !== null);
+    const nombrePresents = presents.length;
+    
+    const retards = presents.filter(p => {
+      if (!p.heure_arrivee) return false;
+      const heureArrivee = p.heure_arrivee.split(':');
+      const heures = parseInt(heureArrivee[0]);
+      const minutes = parseInt(heureArrivee[1]);
+      return heures > 8 || (heures === 8 && minutes > 0);
+    });
+    const nombreRetards = retards.length;
+
+    const nombreAbsents = totalEmployes - nombrePresents;
+    const pourcentagePresence = totalEmployes > 0 ? 
+      Math.round((nombrePresents / totalEmployes) * 100) : 0;
+
+    const statistiques = {
+      date: date,
+      total_employes: totalEmployes,
+      presences: {
+        nombre: nombrePresents,
+        pourcentage: pourcentagePresence,
+        format: `${nombrePresents}/${totalEmployes}`
+      },
+      retards: {
+        nombre: nombreRetards,
+        pourcentage: nombrePresents > 0 ? 
+          Math.round((nombreRetards / nombrePresents) * 100) : 0
+      },
+      absences: {
+        nombre: nombreAbsents,
+        pourcentage: totalEmployes > 0 ? 
+          Math.round((nombreAbsents / totalEmployes) * 100) : 0
+      },
+      details: {
+        employes_presents: presents.map(p => ({
+          id: p.employe.id,
+          nom: `${p.employe.prenom} ${p.employe.nom}`,
+          poste: p.employe.poste,
+          heure_arrivee: p.heure_arrivee,
+          heure_depart: p.heure_depart,
+          est_en_retard: retards.some(r => r.id === p.id)
+        })),
+        employes_en_retard: retards.map(p => ({
+          id: p.employe.id,
+          nom: `${p.employe.prenom} ${p.employe.nom}`,
+          poste: p.employe.poste,
+          heure_arrivee: p.heure_arrivee
+        }))
+      }
+    };
+
+    res.json(statistiques);
+
+  } catch (error) {
+    console.error('Erreur lors du calcul des statistiques:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors du calcul des statistiques de présence',
+      error: error.message 
+    });
+  }
+};
+
+
 
 // Créer un nouveau congé
 exports.createConge = async (req, res) => {
