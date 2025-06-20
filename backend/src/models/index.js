@@ -44,17 +44,21 @@ db.bulletinsPaie = require('./bulletin-paie.model.js')(sequelize, Sequelize);
 db.factures = require('./facture.model.js')(sequelize, Sequelize);
 db.transaction = require('./transaction.model.js')(sequelize, Sequelize);
 db.journalComptable = require('./journal-comptable.model.js')(sequelize, Sequelize);
+db.recipe = require('./recipe.model.js')(sequelize, Sequelize);
+db.recipeIngredient = require('./recipe-ingredient.js')(sequelize, Sequelize);
+db.SupplyPlan = require('./supply-plan.model.js')(sequelize, Sequelize);
+db.SupplyPlanItem = require('./supply-plan-item.model.js')(sequelize, Sequelize);
 
 // Define associations
 // Utilisateurs - DemandesStock
-db.utilisateurs.hasMany(db.demandesStock, { 
-  foreignKey: 'utilisateur_id',
-  indexes: false 
-});
-db.demandesStock.belongsTo(db.utilisateurs, { 
-  foreignKey: 'utilisateur_id',
-  indexes: false 
-});
+// db.utilisateurs.hasMany(db.demandesStock, { 
+//   foreignKey: 'utilisateur_id',
+//   indexes: false 
+// });
+// db.demandesStock.belongsTo(db.utilisateurs, { 
+//   foreignKey: 'utilisateur_id',
+//   indexes: false 
+// });
 
 // Clients - Reservations
 db.clients.hasMany(db.reservations, { 
@@ -130,12 +134,12 @@ db.mouvementsStock.belongsTo(db.ingredients, {
 
 // Ingredients - DemandesStock
 db.ingredients.hasMany(db.demandesStock, { 
-  foreignKey: 'ingredient_id',
-  indexes: false 
+  foreignKey: 'produit_id',
+    as: 'demande_stock'
 });
 db.demandesStock.belongsTo(db.ingredients, { 
-  foreignKey: 'ingredient_id',
-  indexes: false 
+  foreignKey: 'produit_id',
+  as: 'ingredient'
 });
 
 // ProjetsChantier - ConsommationChantier
@@ -197,5 +201,65 @@ db.bulletinsPaie.belongsTo(db.employes, {
   foreignKey: 'employe_id',
   indexes: false 
 });
+
+// Association Recipe <-> Ingredient via RecipeIngredient
+  db.recipe.belongsToMany(db.ingredients, {
+    through: db.recipeIngredient,
+    foreignKey: 'recipe_id',
+    otherKey: 'ingredient_id',
+    as: 'ingredients'
+  });
+
+  db.ingredients.belongsToMany(db.recipe, {
+    through: db.recipeIngredient,
+    foreignKey: 'ingredient_id',
+    otherKey: 'recipe_id',
+    as: 'recipes'
+  });
+
+  // Relations directes pour faciliter les requêtes
+  db.recipe.hasMany(db.recipeIngredient, {
+    foreignKey: 'recipe_id',
+    as: 'recipeIngredients'
+  });
+
+  db.recipeIngredient.belongsTo(db.recipe, {
+    foreignKey: 'recipe_id',
+    as: 'recipe'
+  });
+
+  db.recipeIngredient.belongsTo(db.ingredients, {
+    foreignKey: 'ingredient_id',
+    as: 'ingredient'
+  });
+
+  db.ingredients.hasMany(db.recipeIngredient, {
+    foreignKey: 'ingredient_id',
+    as: 'recipeIngredients'
+  });
+
+  db.SupplyPlan.hasMany(db.SupplyPlanItem, {
+    foreignKey: 'supply_plan_id',
+    as: 'produits',
+    onDelete: 'CASCADE'
+  });
+
+  // SupplyPlanItem appartient à un SupplyPlan
+  db.SupplyPlanItem.belongsTo(db.SupplyPlan, {
+    foreignKey: 'supply_plan_id',
+    as: 'supply_plan'
+  });
+
+  // SupplyPlanItem fait référence à un Ingredient
+  db.SupplyPlanItem.belongsTo(db.ingredients, {
+    foreignKey: 'produit_id',
+    as: 'ingredient'
+  });
+
+  // Ingredient peut avoir plusieurs SupplyPlanItems
+  db.ingredients.hasMany(db.SupplyPlanItem, {
+    foreignKey: 'produit_id',
+    as: 'supply_plan_items'
+  });
 
 module.exports = db; 

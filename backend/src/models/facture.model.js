@@ -16,7 +16,7 @@ module.exports = (sequelize, Sequelize) => {
     numero: {
       type: Sequelize.STRING,
       allowNull: false,
-      unique: true
+      // unique: true
     },
     date_emission: {
       type: Sequelize.DATE,

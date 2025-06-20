@@ -13,7 +13,6 @@ module.exports = (sequelize, Sequelize) => {
     },
     email: {
       type: Sequelize.STRING(150),
-      unique: true,
       allowNull: false,
       validate: {
         isEmail: true

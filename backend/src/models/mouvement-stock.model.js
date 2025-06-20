@@ -17,6 +17,17 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.ENUM('entrée', 'sortie'),
       allowNull: false
     },
+    prix_unitaire : {
+      type: Sequelize.DECIMAL(10, 2),
+      allowNull: true,
+    },
+    fournisseur: {
+      type: Sequelize.STRING(255),
+      allowNull: true,
+      validate: {
+        notEmpty: true
+      }
+    },
     quantite: {
       type: Sequelize.DECIMAL(10, 2),
       allowNull: false
@@ -25,8 +36,9 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.DATE,
       defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
     },
-    description: {
-      type: Sequelize.TEXT
+    motif: {
+      type: Sequelize.TEXT,
+      allowNull: true,
     }
   }, {
     timestamps: false,
