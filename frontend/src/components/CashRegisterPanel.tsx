@@ -3,7 +3,7 @@ import { MoreVertical } from 'lucide-react';
 
 const CashRegisterPanel: React.FC = () => {
   return (
-    <div className="h-full bg-white/90 backdrop-blur-md rounded-2xl p-4">
+    <div className="h-full bg-white/90 backdrop-blur-md rounded-xl p-4">
       <div className="flex flex-col h-full">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-black">Caisse</h2>
