@@ -1,28 +1,79 @@
 module.exports = (sequelize, Sequelize) => {
   const Materiau = sequelize.define('materiau', {
     id: {
-      type: Sequelize.INTEGER,
+      type: Sequelize.UUID,
+      defaultValue: Sequelize.UUIDV4,
       primaryKey: true,
-      autoIncrement: true
+      allowNull: false
     },
-    nom: {
+    name: {
       type: Sequelize.STRING,
-      allowNull: false
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
     },
-    description: {
-      type: Sequelize.TEXT
-    },
-    unite: {
+    category: {
       type: Sequelize.STRING,
-      allowNull: false
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
     },
-    prix_unitaire: {
-      type: Sequelize.DECIMAL(10, 2),
-      allowNull: false
+    unit: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
     },
-    stock_disponible: {
+    currentStock: {
+      type: Sequelize.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0
+      }
+    },
+    minimumThreshold: {
+      type: Sequelize.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0
+      }
+    },
+    unitPrice: {
       type: Sequelize.DECIMAL(10, 2),
-      defaultValue: 0
+      allowNull: false,
+      validate: {
+        min: 0
+      }
+    },
+    supplier: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
+    },
+    lastUpdated: {
+      type: Sequelize.DATE,
+      allowNull: false,
+      defaultValue: Sequelize.NOW
+    },
+    status: {
+      type: Sequelize.ENUM('available', 'low_stock', 'out_of_stock', 'reserved'),
+      allowNull: false,
+      defaultValue: 'available'
+    }
+  }, {
+    tableName: 'materiaux',
+    timestamps: true, 
+    hooks: {
+      beforeUpdate: (materiau, options) => {
+        materiau.lastUpdated = new Date();
+      }
     }
   }, {
     timestamps: true,

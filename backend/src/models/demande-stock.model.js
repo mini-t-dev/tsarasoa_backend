@@ -98,7 +98,7 @@ module.exports = (sequelize, Sequelize) => {
     },
     
   }, {
-    timestamps: true, // Ajoute createdAt et updatedAt pour le suivi
+    timestamps: true,
     tableName: 'demande_stock',
     indexes: [
       {

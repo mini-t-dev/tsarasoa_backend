@@ -1,145 +1,1127 @@
 const db = require('../models');
 const ProjetChantier = db.projetsChantier;
-const Materiau = db.materiaux;
-const ConsommationChantier = db.consommationChantier;
+const ProjectMaterial = db.projectMaterial;
+const Material = db.materiaux;
+// const ConsommationChantier = db.consommationChantier;
 const Outillage = db.outillages;
+const MaterialMovement = db.materiauMouvemant;
 
 // Create un nouveau projet
-exports.createProjet = async (req, res) => {
-  try {
-    const projet = await ProjetChantier.create(req.body);
-    res.status(201).json(projet);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+// exports.createProjet = async (req, res) => {
+//   try {
+//     const projet = await ProjetChantier.create(req.body);
+//     res.status(201).json(projet);
+//   } catch (error) {
+//     res.status(400).json({ message: error.message });
+//   }
+// };
 
-// Get tous les projets
-exports.getAllProjets = async (req, res) => {
+// // Get tous les projets
+// exports.getAllProjets = async (req, res) => {
+//   try {
+//     const projets = await ProjetChantier.findAll({
+//       include: [{
+//         model: db.employes,
+//         as: 'responsable'
+//       }]
+//     });
+//     res.json(projets);
+//   } catch (error) {
+//     res.status(500).json({ message: error.message });
+//   }
+// };
+
+// // Get un projet par son ID
+// exports.getProjetById = async (req, res) => {
+//   try {
+//     const projet = await ProjetChantier.findByPk(req.params.id, {
+//       include: [{
+//         model: db.employes,
+//         as: 'responsable'
+//       }]
+//     });
+//     if (!projet) {
+//       return res.status(404).json({ message: 'Projet non trouvé' });
+//     }
+//     res.json(projet);
+//   } catch (error) {
+//     res.status(500).json({ message: error.message });
+//   }
+// };
+
+// // Update un projet
+// exports.updateProjet = async (req, res) => {
+//   try {
+//     const projet = await ProjetChantier.findByPk(req.params.id);
+//     if (!projet) {
+//       return res.status(404).json({ message: 'Projet non trouvé' });
+//     }
+//     await projet.update(req.body);
+//     res.json(projet);
+//   } catch (error) {
+//     res.status(400).json({ message: error.message });
+//   }
+// };
+
+// // Delete un projet
+// exports.deleteProjet = async (req, res) => {
+//   try {
+//     const projet = await ProjetChantier.findByPk(req.params.id);
+//     if (!projet) {
+//       return res.status(404).json({ message: 'Projet non trouvé' });
+//     }
+//     await projet.destroy();
+//     res.json({ message: 'Projet supprimé avec succès' });
+//   } catch (error) {
+//     res.status(500).json({ message: error.message });
+//   }
+// };
+
+
+
+
+exports.createMaterial = async (req, res) => {
   try {
-    const projets = await ProjetChantier.findAll({
-      include: [{
-        model: db.employes,
-        as: 'responsable'
-      }]
+    const {
+      name,
+      category,
+      unit,
+      currentStock,
+      minimumThreshold,
+      unitPrice,
+      supplier,
+      status
+    } = req.body;
+
+    // Validation des champs requis
+    if (!name || !category || !unit || !supplier) {
+      return res.status(400).json({
+        message: "Les champs name, category, unit et supplier sont obligatoires"
+      });
+    }
+
+    // Créer le matériau
+    const material = await Material.create({
+      name,
+      category,
+      unit,
+      currentStock: currentStock || 0,
+      minimumThreshold: minimumThreshold || 0,
+      unitPrice: unitPrice || 0,
+      supplier,
+      status: status || 'available'
     });
-    res.json(projets);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
 
-// Get un projet par son ID
-exports.getProjetById = async (req, res) => {
-  try {
-    const projet = await ProjetChantier.findByPk(req.params.id, {
-      include: [{
-        model: db.employes,
-        as: 'responsable'
-      }]
+    res.status(201).json({
+      message: "Matériau créé avec succès",
+      data: material
     });
-    if (!projet) {
-      return res.status(404).json({ message: 'Projet non trouvé' });
+
+  } catch (error) {
+    console.error('Erreur lors de la création:', error);
+    res.status(500).json({
+      message: "Erreur lors de la création du matériau",
+      error: error.message
+    });
+  }
+};
+
+// Lister tous les matériaux
+exports.findAllMaterials = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, category, status, search } = req.query;
+    const offset = (page - 1) * limit;
+
+    // Construction des conditions de filtre
+    const whereConditions = {};
+    
+    if (category) {
+      whereConditions.category = category;
     }
-    res.json(projet);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-// Update un projet
-exports.updateProjet = async (req, res) => {
-  try {
-    const projet = await ProjetChantier.findByPk(req.params.id);
-    if (!projet) {
-      return res.status(404).json({ message: 'Projet non trouvé' });
+    
+    if (status) {
+      whereConditions.status = status;
     }
-    await projet.update(req.body);
-    res.json(projet);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
-
-// Delete un projet
-exports.deleteProjet = async (req, res) => {
-  try {
-    const projet = await ProjetChantier.findByPk(req.params.id);
-    if (!projet) {
-      return res.status(404).json({ message: 'Projet non trouvé' });
+    
+    if (search) {
+      whereConditions[db.Sequelize.Op.or] = [
+        { name: { [db.Sequelize.Op.iLike]: `%${search}%` } },
+        { supplier: { [db.Sequelize.Op.iLike]: `%${search}%` } }
+      ];
     }
-    await projet.destroy();
-    res.json({ message: 'Projet supprimé avec succès' });
+
+    const materials = await Material.findAndCountAll({
+      where: whereConditions,
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['lastUpdated', 'DESC']]
+    });
+
+    res.status(200).json({
+      message: "Matériaux récupérés avec succès",
+      data: materials.rows,
+      pagination: {
+        totalItems: materials.count,
+        totalPages: Math.ceil(materials.count / limit),
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Erreur lors de la récupération:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération des matériaux",
+      error: error.message
+    });
   }
 };
 
-// Create un nouveau matériau
-exports.createMateriau = async (req, res) => {
+// Récupérer un matériau par ID
+exports.findOneMaterial = async (req, res) => {
   try {
-    const materiau = await Materiau.create(req.body);
-    res.status(201).json(materiau);
+    const { id } = req.params;
+
+    const material = await Material.findByPk(id);
+
+    if (!material) {
+      return res.status(404).json({
+        message: "Matériau non trouvé"
+      });
+    }
+
+    res.status(200).json({
+      message: "Matériau récupéré avec succès",
+      data: material
+    });
+
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error('Erreur lors de la récupération:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération du matériau",
+      error: error.message
+    });
   }
 };
 
-// Get tous les matériaux
-exports.getAllMateriaux = async (req, res) => {
+// Modifier un matériau
+exports.updateMaterial = async (req, res) => {
   try {
-    const materiaux = await Materiau.findAll();
-    res.json(materiaux);
+    const { id } = req.params;
+    const updateData = req.body;
+
+    // Vérifier si le matériau existe
+    const material = await Material.findByPk(id);
+    
+    if (!material) {
+      return res.status(404).json({
+        message: "Matériau non trouvé"
+      });
+    }
+
+    // Mettre à jour le matériau
+    await material.update(updateData);
+
+    // Récupérer le matériau mis à jour
+    const updatedMaterial = await Material.findByPk(id);
+
+    res.status(200).json({
+      message: "Matériau mis à jour avec succès",
+      data: updatedMaterial
+    });
+
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Erreur lors de la mise à jour:', error);
+    res.status(500).json({
+      message: "Erreur lors de la mise à jour du matériau",
+      error: error.message
+    });
   }
 };
 
-// Update un matériau
-exports.updateMateriau = async (req, res) => {
+// Supprimer un matériau
+exports.deleteMaterial = async (req, res) => {
   try {
-    const materiau = await Materiau.findByPk(req.params.id);
+    const { id } = req.params;
+
+    // Vérifier si le matériau existe
+    const material = await Material.findByPk(id);
+    
+    if (!material) {
+      return res.status(404).json({
+        message: "Matériau non trouvé"
+      });
+    }
+
+    // Supprimer le matériau
+    await material.destroy();
+
+    res.status(200).json({
+      message: "Matériau supprimé avec succès"
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la suppression:', error);
+    res.status(500).json({
+      message: "Erreur lors de la suppression du matériau",
+      error: error.message
+    });
+  }
+};
+
+// Supprimer plusieurs matériaux
+exports.deleteMultipleMaterial = async (req, res) => {
+  try {
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        message: "Liste d'IDs requise"
+      });
+    }
+
+    const deletedCount = await Material.destroy({
+      where: {
+        id: ids
+      }
+    });
+
+    res.status(200).json({
+      message: `${deletedCount} matériaux supprimés avec succès`,
+      deletedCount
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la suppression multiple:', error);
+    res.status(500).json({
+      message: "Erreur lors de la suppression des matériaux",
+      error: error.message
+    });
+  }
+};
+
+
+// Créer un nouveau mouvement de matériau
+exports.createMovement = async (req, res) => {
+  try {
+    const {
+      materialId,
+      type,
+      quantity,
+      projectId,
+      projectName,
+      fromLocation,
+      toLocation,
+      supplier,
+      
+      reason,
+      
+      notes,
+      unitPrice
+    } = req.body;
+
+    console.log("test", {
+      materialId,
+      type,
+      quantity,
+      projectId,
+      projectName,
+      fromLocation,
+      toLocation,
+      supplier,
+      
+      reason,
+      
+      notes,
+      unitPrice
+    })
+
+    // Validation des champs requis
+    if (!materialId || !type || !quantity || !reason) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tous les champs requis doivent être fournis'
+      });
+    }
+
+    // Vérifier que le matériau existe
+    const materiau = await Material.findByPk(materialId);
     if (!materiau) {
-      return res.status(404).json({ message: 'Matériau non trouvé' });
+      return res.status(404).json({
+        success: false,
+        message: 'Matériau non trouvé'
+      });
     }
-    await materiau.update(req.body);
-    res.json(materiau);
+
+    // Vérifier le stock disponible pour les sorties
+    if (type === 'exit' && materiau.currentStock < quantity) {
+      return res.status(400).json({
+        success: false,
+        message: `Stock insuffisant. Stock actuel: ${materiau.currentStock}, Quantité demandée: ${quantity}`
+      });
+    }
+
+    // Créer le mouvement
+    const movementData = {
+      materialId,
+      materialName: materiau.name,
+      type,
+      quantity: parseInt(quantity),
+      unit: materiau.unit,
+      projectId: projectId || null,
+      projectName: projectName || null,
+      fromLocation: fromLocation || null,
+      toLocation: toLocation || null,
+      supplier,
+      date: new Date(),
+      
+      reason,
+      
+      notes: notes || '',
+      unitPrice: parseFloat(unitPrice),
+      totalValue: parseInt(quantity) * parseFloat(unitPrice)
+    };
+
+    const movement = await MaterialMovement.create(movementData);
+
+    // Mettre à jour le stock du matériau
+    let newStock;
+    switch (type) {
+      case 'entry':
+      case 'return':
+        newStock = materiau.currentStock + parseInt(quantity);
+        break;
+      case 'exit':
+        newStock = materiau.currentStock - parseInt(quantity);
+        break;
+      case 'transfer':
+        // Pour un transfert, on peut considérer que c'est une sortie du stock actuel
+        newStock = materiau.currentStock - parseInt(quantity);
+        break;
+      default:
+        newStock = materiau.currentStock;
+    }
+
+    // Déterminer le nouveau statut
+    let newStatus;
+    if (newStock <= 0) {
+      newStatus = 'out_of_stock';
+    } else if (newStock <= materiau.minimumThreshold) {
+      newStatus = 'low_stock';
+    } else {
+      newStatus = 'available';
+    }
+
+    // Mettre à jour le matériau
+    await materiau.update({
+      currentStock: newStock,
+      status: newStatus,
+      lastUpdated: new Date()
+    });
+
+    // Récupérer le mouvement créé avec les associations
+    const createdMovement = await MaterialMovement.findByPk(movement.id, {
+      include: [
+        {
+          model: Material,
+          as: 'material',
+          attributes: ['id', 'name', 'category', 'unit', 'currentStock', 'status']
+        }
+      ]
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Mouvement créé avec succès',
+      data: {
+        movement: createdMovement,
+        updatedStock: newStock,
+        newStatus: newStatus
+      }
+    });
+
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error('Erreur lors de la création du mouvement:', error);
+    
+    if (error.name === 'SequelizeValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Erreur de validation',
+        errors: error.errors.map(err => ({
+          field: err.path,
+          message: err.message
+        }))
+      });
+    }
+
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cette référence existe déjà'
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Erreur interne du serveur'
+    });
+  }
+};
+
+// Récupérer l'historique des mouvements d'un matériau
+exports.getMaterialHistory = async (req, res) => {
+  try {
+    const { materialId } = req.params;
+    const { page = 1, limit = 10 } = req.query;
+
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    const { count, rows } = await MaterialMovement.findAndCountAll({
+      where: { materialId },
+      include: [
+        {
+          model: Material,
+          as: 'material',
+          attributes: ['id', 'name', 'category', 'unit']
+        }
+      ],
+      order: [['date', 'DESC']],
+      limit: parseInt(limit),
+      offset: offset
+    });
+
+    res.json({
+      success: true,
+      data: {
+        movements: rows,
+        pagination: {
+          total: count,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(count / parseInt(limit))
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération de l\'historique:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur interne du serveur'
+    });
+  }
+};
+
+
+
+// Créer un nouveau projet
+exports.createProject = async (req, res) => {
+  const transaction = await db.sequelize.transaction();
+  
+  try {
+    const {
+      name,
+      client,
+      location,
+      startDate,
+      endDate,
+      status,
+      progress,
+      budget,
+      spent,
+      manager,
+      description,
+    } = req.body;
+
+    // Validation des champs requis
+    if (!name || !client || !location || !startDate || !endDate || !manager || !budget) {
+      return res.status(400).json({
+        message: "Les champs name, client, location, startDate, endDate, manager et budget sont obligatoires"
+      });
+    }
+
+    // Validation des dates
+    if (new Date(endDate) <= new Date(startDate)) {
+      return res.status(400).json({
+        message: "La date de fin doit être après la date de début"
+      });
+    }
+
+    // Créer le projet
+    const project = await ProjetChantier.create({
+      name,
+      client,
+      location,
+      startDate,
+      endDate,
+      status: status || 'planning',
+      progress: progress || 0,
+      budget,
+      spent: spent || 0,
+      manager,
+      description
+    }, { transaction });
+
+    await transaction.commit();
+
+    // Récupérer le projet complet avec ses matériaux
+    const completeProject = await ProjetChantier.findByPk(project.id, {
+      include: [{
+        model: ProjectMaterial,
+        as: 'materiaux'
+      }]
+    });
+
+    res.status(201).json({
+      message: "Projet créé avec succès",
+      data: completeProject
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la création:', error);
+    res.status(500).json({
+      message: "Erreur lors de la création du projet",
+      error: error.message
+    });
+  }
+};
+
+// Lister tous les projets
+exports.findAllProject = async (req, res) => {
+  try {
+    const { 
+      page = 1, 
+      limit = 10, 
+      status, 
+      client, 
+      manager, 
+      search,
+      startDate,
+      endDate 
+    } = req.query;
+    
+    const offset = (page - 1) * limit;
+
+    // Construction des conditions de filtre
+    const whereConditions = {};
+    
+    if (status) {
+      whereConditions.status = status;
+    }
+    
+    if (client) {
+      whereConditions.client = { [db.Sequelize.Op.iLike]: `%${client}%` };
+    }
+    
+    if (manager) {
+      whereConditions.manager = { [db.Sequelize.Op.iLike]: `%${manager}%` };
+    }
+    
+    if (search) {
+      whereConditions[db.Sequelize.Op.or] = [
+        { name: { [db.Sequelize.Op.iLike]: `%${search}%` } },
+        { client: { [db.Sequelize.Op.iLike]: `%${search}%` } },
+        { location: { [db.Sequelize.Op.iLike]: `%${search}%` } },
+        { manager: { [db.Sequelize.Op.iLike]: `%${search}%` } }
+      ];
+    }
+
+    if (startDate) {
+      whereConditions.startDate = { [db.Sequelize.Op.gte]: new Date(startDate) };
+    }
+
+    if (endDate) {
+      whereConditions.endDate = { [db.Sequelize.Op.lte]: new Date(endDate) };
+    }
+
+    const rawProjects = await ProjetChantier.findAndCountAll({
+      where: whereConditions,
+      include: [{
+        model: ProjectMaterial,
+        as: 'materiaux'
+      }],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['createdAt', 'DESC']]
+    });
+
+    const projects = {
+      ...rawProjects,
+      rows: rawProjects.rows.map(p => {
+        const plain = p.get({ plain: true });
+        plain.materials = plain.materiaux;
+        delete plain.materiaux;
+        return plain;
+      })
+    };
+
+    console.log("projet", projects)
+
+    res.status(200).json({
+      message: "Projets récupérés avec succès",
+      data: projects.rows,
+      pagination: {
+        totalItems: projects.count,
+        totalPages: Math.ceil(projects.count / limit),
+        currentPage: parseInt(page),
+        itemsPerPage: parseInt(limit)
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération des projets",
+      error: error.message
+    });
+  }
+};
+
+// Récupérer un projet par ID
+exports.findOneProject = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const project = await ProjetChantier.findByPk(id, {
+      include: [{
+        model: ProjectMaterial,
+        as: 'materiaux',
+        include: [{
+          model: Material,
+          as: 'material'
+        }]
+      }]
+    });
+
+    if (!project) {
+      return res.status(404).json({
+        message: "Projet non trouvé"
+      });
+    }
+
+    res.status(200).json({
+      message: "Projet récupéré avec succès",
+      data: project
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération du projet",
+      error: error.message
+    });
+  }
+};
+
+// Modifier un projet
+exports.updateProject = async (req, res) => {
+  const transaction = await db.sequelize.transaction();
+  
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+
+    // Vérifier si le projet existe
+    const project = await ProjetChantier.findByPk(id, { transaction });
+    
+    if (!project) {
+      await transaction.rollback();
+      return res.status(404).json({
+        message: "Projet non trouvé"
+      });
+    }
+
+    // Validation des dates si elles sont modifiées
+    if (updateData.startDate || updateData.endDate) {
+      const startDate = updateData.startDate ? new Date(updateData.startDate) : project.startDate;
+      const endDate = updateData.endDate ? new Date(updateData.endDate) : project.endDate;
+      
+      if (endDate <= startDate) {
+        await transaction.rollback();
+        return res.status(400).json({
+          message: "La date de fin doit être après la date de début"
+        });
+      }
+    }
+
+    // Séparer les matériaux des autres données
+    const { materials, ...projectData } = updateData;
+
+    // Mettre à jour le projet
+    await project.update(projectData, { transaction });
+
+    // Gérer les matériaux si fournis
+    if (materials && Array.isArray(materials)) {
+      // Supprimer les anciens matériaux
+      await ProjectMaterial.destroy({
+        where: { projectId: id },
+        transaction
+      });
+
+      // Ajouter les nouveaux matériaux
+      for (const material of materials) {
+        const existingMaterial = await Material.findByPk(material.materialId);
+        if (!existingMaterial) {
+          await transaction.rollback();
+          return res.status(400).json({
+            message: `Matériau avec l'ID ${material.materialId} non trouvé`
+          });
+        }
+
+        await ProjectMaterial.create({
+          projectId: id,
+          materialId: material.materialId,
+          materialName: existingMaterial.name,
+          quantityAllocated: material.quantityAllocated,
+          quantityUsed: material.quantityUsed || 0,
+          unit: existingMaterial.unit,
+          unitPrice: material.unitPrice || existingMaterial.unitPrice
+        }, { transaction });
+      }
+    }
+
+    await transaction.commit();
+
+    // Récupérer le projet mis à jour
+    // const updatedProject = await ProjetChantier.findByPk(id, {
+    //   include: [{
+    //     model: ProjectMaterial,
+    //     as: 'materials'
+    //   }]
+    // });
+
+    res.status(200).json({
+      message: "Projet mis à jour avec succès",
+      // data: updatedProject
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la mise à jour:', error);
+    res.status(500).json({
+      message: "Erreur lors de la mise à jour du projet",
+      error: error.message
+    });
+  }
+};
+
+// Supprimer un projet
+exports.deleteProject = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Vérifier si le projet existe
+    const project = await Project.findByPk(id);
+    
+    if (!project) {
+      return res.status(404).json({
+        message: "Projet non trouvé"
+      });
+    }
+
+    // Supprimer le projet (les matériaux seront supprimés en cascade)
+    await project.destroy();
+
+    res.status(200).json({
+      message: "Projet supprimé avec succès"
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la suppression:', error);
+    res.status(500).json({
+      message: "Erreur lors de la suppression du projet",
+      error: error.message
+    });
+  }
+};
+
+// Mettre à jour le statut et la progression d'un projet
+exports.updateProgressProject = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { progress, status } = req.body;
+
+    if (progress === undefined || progress < 0 || progress > 100) {
+      return res.status(400).json({
+        message: "La progression doit être entre 0 et 100"
+      });
+    }
+
+    const project = await Project.findByPk(id);
+    
+    if (!project) {
+      return res.status(404).json({
+        message: "Projet non trouvé"
+      });
+    }
+
+    // Déterminer le statut automatiquement basé sur la progression
+    let newStatus = status || project.status;
+    if (progress === 100 && newStatus !== 'cancelled') {
+      newStatus = 'completed';
+    } else if (progress > 0 && newStatus === 'planning') {
+      newStatus = 'in_progress';
+    }
+
+    await project.update({
+      progress,
+      status: newStatus
+    });
+
+    const updatedProject = await Project.findByPk(id, {
+      include: [{
+        model: ProjectMaterial,
+        as: 'materials'
+      }]
+    });
+
+    res.status(200).json({
+      message: "Progression mise à jour avec succès",
+      data: updatedProject
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la mise à jour de la progression:', error);
+    res.status(500).json({
+      message: "Erreur lors de la mise à jour de la progression",
+      error: error.message
+    });
+  }
+};
+
+
+// Ajouter plusieurs matériaux à un projet
+exports.addMaterialProject = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { materials } = req.body; 
+
+    // Vérifier que materials est un tableau
+    if (!Array.isArray(materials) || materials.length === 0) {
+      return res.status(400).json({
+        message: "Le champ 'materials' doit être un tableau non vide"
+      });
+    }
+
+    // Vérifier que le projet existe
+    const project = await ProjetChantier.findByPk(id);
+    if (!project) {
+      return res.status(404).json({
+        message: "Projet non trouvé"
+      });
+    }
+
+    const results = [];
+    const errors = [];
+
+    // Traitement en parallèle pour de meilleures performances
+    await Promise.all(materials.map(async (materialData, index) => {
+      try {
+        const { materialId, quantityAllocated, quantityUsed, unitPrice } = materialData;
+
+        // Validation des données obligatoires
+        if (!materialId || !quantityAllocated) {
+          errors.push({
+            index,
+            message: "materialId et quantityAllocated sont obligatoires",
+            data: materialData
+          });
+          return;
+        }
+
+        // Vérifier que le matériau existe
+        const material = await Material.findByPk(materialId);
+        if (!material) {
+          errors.push({
+            index,
+            message: `Matériau avec l'ID ${materialId} non trouvé`,
+            data: materialData
+          });
+          return;
+        }
+
+        // Vérifier si le matériau n'est pas déjà dans le projet
+        const existingProjectMaterial = await ProjectMaterial.findOne({
+          where: { projectId: id, materialId }
+        });
+
+        if (existingProjectMaterial) {
+          errors.push({
+            index,
+            message: `Le matériau ${material.name} est déjà associé au projet`,
+            data: materialData
+          });
+          return;
+        }
+
+        // Créer l'association projet-matériau
+        const projectMaterial = await ProjectMaterial.create({
+          projectId: id,
+          materialId,
+          materialName: material.name,
+          quantityAllocated,
+          quantityUsed: quantityUsed || 0,
+          unit: material.unit,
+          unitPrice: unitPrice || material.unitPrice
+        });
+
+        results.push(projectMaterial);
+
+      } catch (error) {
+        console.log("test", error)
+        errors.push({
+          index,
+          message: error.message,
+          data: materialData
+        });
+      }
+    }));
+
+    // Réponse avec les résultats et les erreurs
+    const response = {
+      message: `${results.length} matériau(x) ajouté(s) avec succès`,
+      successCount: results.length,
+      errorCount: errors.length,
+      data: results
+    };
+
+    if (errors.length > 0) {
+      response.errors = errors;
+    }
+
+    const statusCode = results.length > 0 ? 201 : 400;
+    res.status(statusCode).json(response);
+
+  } catch (error) {
+    console.error('Erreur lors de l\'ajout des matériaux:', error);
+    res.status(500).json({
+      message: "Erreur lors de l'ajout des matériaux au projet",
+      error: error.message
+    });
+  }
+};
+
+
+// Mettre à jour l'utilisation d'un matériau dans un projet
+exports.updateMaterialUsageProject = async (req, res) => {
+  try {
+    const { id, materialId } = req.params;
+    const { quantityUsed } = req.body;
+
+    const projectMaterial = await ProjectMaterial.findOne({
+      where: { projectId: id, materialId }
+    });
+
+    if (!projectMaterial) {
+      return res.status(404).json({
+        message: "Matériau non trouvé dans ce projet"
+      });
+    }
+
+    if (quantityUsed > projectMaterial.quantityAllocated) {
+      return res.status(400).json({
+        message: "La quantité utilisée ne peut pas dépasser la quantité allouée"
+      });
+    }
+
+    await projectMaterial.update({ quantityUsed });
+
+    res.status(200).json({
+      message: "Utilisation du matériau mise à jour avec succès",
+      data: projectMaterial
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la mise à jour:', error);
+    res.status(500).json({
+      message: "Erreur lors de la mise à jour de l'utilisation du matériau",
+      error: error.message
+    });
+  }
+};
+
+
+
+
+// Mettre à jour le stock d'un matériau
+exports.updateStockMaterial = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { currentStock } = req.body;
+
+    if (currentStock === undefined || currentStock < 0) {
+      return res.status(400).json({
+        message: "Stock actuel requis et doit être positif"
+      });
+    }
+
+    const material = await Material.findByPk(id);
+    
+    if (!material) {
+      return res.status(404).json({
+        message: "Matériau non trouvé"
+      });
+    }
+
+    // Déterminer le nouveau statut basé sur le stock
+    let newStatus = 'available';
+    if (currentStock === 0) {
+      newStatus = 'out_of_stock';
+    } else if (currentStock <= material.minimumThreshold) {
+      newStatus = 'low_stock';
+    }
+
+    await material.update({
+      currentStock,
+      status: newStatus
+    });
+
+    const updatedMaterial = await Material.findByPk(id);
+
+    res.status(200).json({
+      message: "Stock mis à jour avec succès",
+      data: updatedMaterial
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la mise à jour du stock:', error);
+    res.status(500).json({
+      message: "Erreur lors de la mise à jour du stock",
+      error: error.message
+    });
   }
 };
 
 // Créer une nouvelle consommation
-exports.createConsommation = async (req, res) => {
-  try {
-    const consommation = await ConsommationChantier.create(req.body);
-    // Update material stock
-    const materiau = await Materiau.findByPk(req.body.materiau_id);
-    if (materiau) {
-      materiau.stock -= req.body.quantite;
-      await materiau.save();
-    }
-    res.status(201).json(consommation);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+// exports.createConsommation = async (req, res) => {
+//   try {
+//     const consommation = await ConsommationChantier.create(req.body);
+//     // Update material stock
+//     const materiau = await Materiau.findByPk(req.body.materiau_id);
+//     if (materiau) {
+//       materiau.stock -= req.body.quantite;
+//       await materiau.save();
+//     }
+//     res.status(201).json(consommation);
+//   } catch (error) {
+//     res.status(400).json({ message: error.message });
+//   }
+// };
 
-// Get les consommations par projet
-exports.getConsommationsByProjet = async (req, res) => {
-  try {
-    const consommations = await ConsommationChantier.findAll({
-      where: { projet_id: req.params.projetId },
-      include: [{
-        model: Materiau,
-        as: 'materiau'
-      }]
-    });
-    res.json(consommations);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+// // Get les consommations par projet
+// exports.getConsommationsByProjet = async (req, res) => {
+//   try {
+//     const consommations = await ConsommationChantier.findAll({
+//       where: { projet_id: req.params.projetId },
+//       include: [{
+//         model: Materiau,
+//         as: 'materiau'
+//       }]
+//     });
+//     res.json(consommations);
+//   } catch (error) {
+//     res.status(500).json({ message: error.message });
+//   }
+// };
 
 // Créer un nouvel outillage
 exports.createOutillage = async (req, res) => {

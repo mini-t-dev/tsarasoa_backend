@@ -1,37 +1,86 @@
 module.exports = (sequelize, Sequelize) => {
   const ProjetChantier = sequelize.define('projet_chantier', {
     id: {
-      type: Sequelize.INTEGER,
+      type: Sequelize.UUID,
+      defaultValue: Sequelize.UUIDV4,
       primaryKey: true,
-      autoIncrement: true
-    },
-    nom: {
-      type: Sequelize.STRING,
       allowNull: false
     },
-    description: {
-      type: Sequelize.TEXT
+    name: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
     },
-    date_debut: {
+    client: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
+    },
+    location: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
+    },
+    startDate: {
       type: Sequelize.DATE,
       allowNull: false
     },
-    date_fin_prevue: {
-      type: Sequelize.DATE
+    endDate: {
+      type: Sequelize.DATE,
+      allowNull: false,
+      validate: {
+        isAfterStartDate(value) {
+          if (value <= this.startDate) {
+            throw new Error('La date de fin doit être après la date de début');
+          }
+        }
+      }
+    },
+    status: {
+      type: Sequelize.ENUM('planning', 'in_progress', 'on_hold', 'completed', 'cancelled'),
+      allowNull: false,
+      defaultValue: 'planning'
+    },
+    progress: {
+      type: Sequelize.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0,
+        max: 100
+      }
     },
     budget: {
-      type: Sequelize.DECIMAL(10, 2)
-    },
-    statut: {
-      type: Sequelize.ENUM('en_cours', 'termine', 'suspendu'),
-      defaultValue: 'en_cours'
-    },
-    responsable_id: {
-      type: Sequelize.INTEGER,
-      references: {
-        model: 'employes',
-        key: 'id'
+      type: Sequelize.DECIMAL(12, 2),
+      allowNull: false,
+      validate: {
+        min: 0
       }
+    },
+    spent: {
+      type: Sequelize.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0
+      }
+    },
+    manager: {
+      type: Sequelize.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
+    },
+    description: {
+      type: Sequelize.TEXT,
+      allowNull: true
     }
   }, {
     timestamps: true,

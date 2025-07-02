@@ -32,8 +32,10 @@ db.ingredients = require('./ingredient.model.js')(sequelize, Sequelize);
 db.mouvementsStock = require('./mouvement-stock.model.js')(sequelize, Sequelize);
 db.demandesStock = require('./demande-stock.model.js')(sequelize, Sequelize);
 db.projetsChantier = require('./projet-chantier.model.js')(sequelize, Sequelize);
+db.projectMaterial = require('./projet-chantier-material.model.js')(sequelize, Sequelize);
 db.materiaux = require('./materiau.model.js')(sequelize, Sequelize);
-db.consommationChantier = require('./consommation-chantier.model.js')(sequelize, Sequelize);
+db.materiauMouvemant = require('./materiau-mouvement-stock.model.js')(sequelize, Sequelize);
+// db.consommationChantier = require('./consommation-chantier.model.js')(sequelize, Sequelize);
 db.outillages = require('./outillage.model.js')(sequelize, Sequelize);
 db.buanderie = require('./buanderie.model.js')(sequelize, Sequelize);
 db.employes = require('./employe.model.js')(sequelize, Sequelize);
@@ -143,24 +145,24 @@ db.demandesStock.belongsTo(db.ingredients, {
 });
 
 // ProjetsChantier - ConsommationChantier
-db.projetsChantier.hasMany(db.consommationChantier, { 
-  foreignKey: 'projet_id',
-  indexes: false 
-});
-db.consommationChantier.belongsTo(db.projetsChantier, { 
-  foreignKey: 'projet_id',
-  indexes: false 
-});
+// db.projetsChantier.hasMany(db.consommationChantier, { 
+//   foreignKey: 'projet_id',
+//   indexes: false 
+// });
+// db.consommationChantier.belongsTo(db.projetsChantier, { 
+//   foreignKey: 'projet_id',
+//   indexes: false 
+// });
 
-// Materiaux - ConsommationChantier
-db.materiaux.hasMany(db.consommationChantier, { 
-  foreignKey: 'materiau_id',
-  indexes: false 
-});
-db.consommationChantier.belongsTo(db.materiaux, { 
-  foreignKey: 'materiau_id',
-  indexes: false 
-});
+// // Materiaux - ConsommationChantier
+// db.materiaux.hasMany(db.consommationChantier, { 
+//   foreignKey: 'materiau_id',
+//   indexes: false 
+// });
+// db.consommationChantier.belongsTo(db.materiaux, { 
+//   foreignKey: 'materiau_id',
+//   indexes: false 
+// });
 
 // Employes - Pointages
 db.employes.hasMany(db.pointages, { 
@@ -261,5 +263,41 @@ db.bulletinsPaie.belongsTo(db.employes, {
     foreignKey: 'produit_id',
     as: 'supply_plan_items'
   });
+
+  // Un projet a plusieurs matériaux
+db.projetsChantier.hasMany(db.projectMaterial, {
+  foreignKey: 'projectId',
+  as: 'materiaux'
+});
+
+// Un matériau de projet appartient à un projet
+db.projectMaterial.belongsTo(db.projetsChantier, {
+  foreignKey: 'projectId',
+  as: 'projet_chantier'
+});
+
+// Un matériau de projet référence un matériau
+db.projectMaterial.belongsTo(db.materiaux, {
+  foreignKey: 'materialId',
+  as: 'materiaux'
+});
+
+// Un matériau peut être utilisé dans plusieurs projets
+db.materiaux.hasMany(db.projectMaterial, {
+  foreignKey: 'materialId',
+  as: 'project_materials'
+});
+
+db.materiauMouvemant.belongsTo(db.materiaux, {
+      foreignKey: 'materialId',
+      as: 'material'
+    });
+
+    db.materiauMouvemant.belongsTo(db.projetsChantier, {
+      foreignKey: 'projectId',
+      as: 'projet_chantier'
+    });
+
+
 
 module.exports = db; 
