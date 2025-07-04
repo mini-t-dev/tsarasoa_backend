@@ -5,6 +5,8 @@ const Material = db.materiaux;
 // const ConsommationChantier = db.consommationChantier;
 const Outillage = db.outillages;
 const MaterialMovement = db.materiauMouvemant;
+const Tool = db.Tool;
+const MaintenanceRecord = db.MaintenanceRecord;
 
 // Create un nouveau projet
 // exports.createProjet = async (req, res) => {
@@ -750,36 +752,6 @@ exports.updateProject = async (req, res) => {
     // Mettre à jour le projet
     await project.update(projectData, { transaction });
 
-    // Gérer les matériaux si fournis
-    if (materials && Array.isArray(materials)) {
-      // Supprimer les anciens matériaux
-      await ProjectMaterial.destroy({
-        where: { projectId: id },
-        transaction
-      });
-
-      // Ajouter les nouveaux matériaux
-      for (const material of materials) {
-        const existingMaterial = await Material.findByPk(material.materialId);
-        if (!existingMaterial) {
-          await transaction.rollback();
-          return res.status(400).json({
-            message: `Matériau avec l'ID ${material.materialId} non trouvé`
-          });
-        }
-
-        await ProjectMaterial.create({
-          projectId: id,
-          materialId: material.materialId,
-          materialName: existingMaterial.name,
-          quantityAllocated: material.quantityAllocated,
-          quantityUsed: material.quantityUsed || 0,
-          unit: existingMaterial.unit,
-          unitPrice: material.unitPrice || existingMaterial.unitPrice
-        }, { transaction });
-      }
-    }
-
     await transaction.commit();
 
     // Récupérer le projet mis à jour
@@ -810,7 +782,7 @@ exports.deleteProject = async (req, res) => {
     const { id } = req.params;
 
     // Vérifier si le projet existe
-    const project = await Project.findByPk(id);
+    const project = await ProjetChantier.findByPk(id);
     
     if (!project) {
       return res.status(404).json({
@@ -1091,37 +1063,326 @@ exports.updateStockMaterial = async (req, res) => {
   }
 };
 
-// Créer une nouvelle consommation
-// exports.createConsommation = async (req, res) => {
-//   try {
-//     const consommation = await ConsommationChantier.create(req.body);
-//     // Update material stock
-//     const materiau = await Materiau.findByPk(req.body.materiau_id);
-//     if (materiau) {
-//       materiau.stock -= req.body.quantite;
-//       await materiau.save();
-//     }
-//     res.status(201).json(consommation);
-//   } catch (error) {
-//     res.status(400).json({ message: error.message });
-//   }
-// };
 
-// // Get les consommations par projet
-// exports.getConsommationsByProjet = async (req, res) => {
-//   try {
-//     const consommations = await ConsommationChantier.findAll({
-//       where: { projet_id: req.params.projetId },
-//       include: [{
-//         model: Materiau,
-//         as: 'materiau'
-//       }]
-//     });
-//     res.json(consommations);
-//   } catch (error) {
-//     res.status(500).json({ message: error.message });
-//   }
-// };
+exports.createTool= async (req, res) => {
+    try {
+      const {
+        name,
+        category,
+        serialNumber,
+        status = 'available',
+        condition = 'good',
+        currentProject,
+        purchaseDate,
+        purchasePrice,
+        lastMaintenance
+      } = req.body;
+
+      // Vérifier si le numéro de série existe déjà
+      const existingTool = await Tool.findOne({ where: { serialNumber } });
+      if (existingTool) {
+        return res.status(400).json({
+          error: 'Un outil avec ce numéro de série existe déjà'
+        });
+      }
+
+      const tool = await Tool.create({
+        name,
+        category,
+        serialNumber,
+        status,
+        condition,
+        currentProject,
+        purchaseDate,
+        purchasePrice,
+        lastMaintenance
+      });
+
+      res.status(201).json({
+        message: 'Outil créé avec succès',
+        data: tool
+      });
+    } catch (error) {
+      console.error('Erreur lors de la création de l\'outil:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la création de l\'outil',
+        details: error.message
+      });
+    }
+  }
+
+  // Obtenir tous les outils avec filtres
+  exports.getAllTools = async (req, res) => {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        category,
+        status,
+        condition,
+        search
+      } = req.query;
+
+      const offset = (page - 1) * limit;
+      const where = {};
+
+      // Filtres
+      if (category) where.category = category;
+      if (status) where.status = status;
+      if (condition) where.condition = condition;
+      if (search) {
+        where[Op.or] = [
+          { name: { [Op.like]: `%${search}%` } },
+          { serialNumber: { [Op.like]: `%${search}%` } }
+        ];
+      }
+
+      const { count, rows } = await Tool.findAndCountAll({
+        where,
+        limit: parseInt(limit),
+        offset: parseInt(offset),
+        order: [['createdAt', 'DESC']],
+        include: [
+          {
+            model: MaintenanceRecord,
+            as: 'maintenanceRecords',
+            limit: 3,
+            order: [['performedDate', 'DESC']]
+          }
+        ]
+      });
+
+      res.json({
+        message: 'Outils récupérés avec succès',
+        data: {
+          tools: rows,
+          pagination: {
+            totalItems: count,
+            currentPage: parseInt(page),
+            totalPages: Math.ceil(count / limit),
+            itemsPerPage: parseInt(limit)
+          }
+        }
+      });
+    } catch (error) {
+      console.error('Erreur lors de la récupération des outils:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la récupération des outils',
+        details: error.message
+      });
+    }
+  }
+
+  // Obtenir un outil par ID
+  exports.getToolById = async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      const tool = await Tool.findByPk(id, {
+        include: [
+          {
+            model: MaintenanceRecord,
+            as: 'maintenanceRecords',
+            order: [['performedDate', 'DESC']]
+          }
+        ]
+      });
+
+      if (!tool) {
+        return res.status(404).json({
+          error: 'Outil non trouvé'
+        });
+      }
+
+      res.json({
+        message: 'Outil récupéré avec succès',
+        data: tool
+      });
+    } catch (error) {
+      console.error('Erreur lors de la récupération de l\'outil:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la récupération de l\'outil',
+        details: error.message
+      });
+    }
+  }
+
+  // Mettre à jour un outil
+  exports.updateTool = async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updateData = req.body;
+
+      const tool = await Tool.findByPk(id);
+      if (!tool) {
+        return res.status(404).json({
+          error: 'Outil non trouvé'
+        });
+      }
+
+      // Vérifier le numéro de série si modifié
+      if (updateData.serialNumber && updateData.serialNumber !== tool.serialNumber) {
+        const existingTool = await Tool.findOne({
+          where: {
+            serialNumber: updateData.serialNumber,
+            id: { [Op.ne]: id }
+          }
+        });
+        if (existingTool) {
+          return res.status(400).json({
+            error: 'Un outil avec ce numéro de série existe déjà'
+          });
+        }
+      }
+
+      await tool.update(updateData);
+
+      res.json({
+        message: 'Outil mis à jour avec succès',
+        data: tool
+      });
+    } catch (error) {
+      console.error('Erreur lors de la mise à jour de l\'outil:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la mise à jour de l\'outil',
+        details: error.message
+      });
+    }
+  }
+
+  // Supprimer un outil
+  exports.deleteTool = async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      const tool = await Tool.findByPk(id);
+      if (!tool) {
+        return res.status(404).json({
+          error: 'Outil non trouvé'
+        });
+      }
+
+      await tool.destroy();
+
+      res.json({
+        message: 'Outil supprimé avec succès'
+      });
+    } catch (error) {
+      console.error('Erreur lors de la suppression de l\'outil:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la suppression de l\'outil',
+        details: error.message
+      });
+    }
+  }
+
+  exports.createMaintenance = async (req, res) =>  {
+    try {
+      const toolId = req.params.id;
+      const {
+        type,
+        description,
+        cost,
+        performedBy,
+        performedDate,
+        partsReplaced = [],
+        notes = ''
+      } = req.body;
+
+      // Vérifier que l'outil existe
+      const tool = await Tool.findByPk(toolId);
+      if (!tool) {
+        return res.status(404).json({
+          error: 'Outil non trouvé'
+        });
+      }
+
+      // Créer l'enregistrement de maintenance
+      const maintenance = await MaintenanceRecord.create({
+        toolId,
+        type,
+        description,
+        cost,
+        performedBy,
+        performedDate,
+        partsReplaced,
+        notes
+      });
+
+      // Mettre à jour la date de dernière maintenance de l'outil
+      await tool.update({
+        lastMaintenance: performedDate,
+        status: type === 'emergency' ? 'maintenance' : tool.status
+      });
+
+      res.status(201).json({
+        message: 'Enregistrement de maintenance créé avec succès',
+        data: maintenance
+      });
+    } catch (error) {
+      console.error('Erreur lors de la création de l\'enregistrement de maintenance:', error);
+      res.status(500).json({
+        error: 'Erreur lors de la création de l\'enregistrement de maintenance',
+        details: error.message
+      });
+    }
+  }
+
+
+
+  // Obtenir les statistiques des outils
+  // async getToolsStats(req, res) {
+  //   try {
+  //     const [statusStats, categoryStats, conditionStats] = await Promise.all([
+  //       Tool.findAll({
+  //         attributes: ['status', [Tool.sequelize.fn('COUNT', '*'), 'count']],
+  //         group: ['status']
+  //       }),
+  //       Tool.findAll({
+  //         attributes: ['category', [Tool.sequelize.fn('COUNT', '*'), 'count']],
+  //         group: ['category']
+  //       }),
+  //       Tool.findAll({
+  //         attributes: ['condition', [Tool.sequelize.fn('COUNT', '*'), 'count']],
+  //         group: ['condition']
+  //       })
+  //     ]);
+
+  //     const totalTools = await Tool.count();
+  //     const availableTools = await Tool.count({ where: { status: 'available' } });
+  //     const inUseTools = await Tool.count({ where: { status: 'in_use' } });
+  //     const maintenanceTools = await Tool.count({ where: { status: 'maintenance' } });
+
+  //     res.json({
+  //       message: 'Statistiques récupérées avec succès',
+  //       data: {
+  //         total: totalTools,
+  //         available: availableTools,
+  //         inUse: inUseTools,
+  //         maintenance: maintenanceTools,
+  //         byStatus: statusStats.map(stat => ({
+  //           status: stat.status,
+  //           count: parseInt(stat.dataValues.count)
+  //         })),
+  //         byCategory: categoryStats.map(stat => ({
+  //           category: stat.category,
+  //           count: parseInt(stat.dataValues.count)
+  //         })),
+  //         byCondition: conditionStats.map(stat => ({
+  //           condition: stat.condition,
+  //           count: parseInt(stat.dataValues.count)
+  //         }))
+  //       }
+  //     });
+  //   } catch (error) {
+  //     console.error('Erreur lors de la récupération des statistiques:', error);
+  //     res.status(500).json({
+  //       error: 'Erreur lors de la récupération des statistiques',
+  //       details: error.message
+  //     });
+  //   }
+  // }
+
 
 // Créer un nouvel outillage
 exports.createOutillage = async (req, res) => {

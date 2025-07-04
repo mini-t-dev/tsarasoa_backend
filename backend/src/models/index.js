@@ -50,6 +50,8 @@ db.recipe = require('./recipe.model.js')(sequelize, Sequelize);
 db.recipeIngredient = require('./recipe-ingredient.js')(sequelize, Sequelize);
 db.SupplyPlan = require('./supply-plan.model.js')(sequelize, Sequelize);
 db.SupplyPlanItem = require('./supply-plan-item.model.js')(sequelize, Sequelize);
+db.Tool = require('./tools.model.js')(sequelize, Sequelize);
+db.MaintenanceRecord = require('./tools-maintenantce.model.js')(sequelize, Sequelize);
 
 // Define associations
 // Utilisateurs - DemandesStock
@@ -299,5 +301,16 @@ db.materiauMouvemant.belongsTo(db.materiaux, {
     });
 
 
+db.Tool.hasMany(db.MaintenanceRecord, {
+      foreignKey: 'toolId',
+      as: 'maintenanceRecords',
+      onDelete: 'CASCADE'
+    });
+
+    db.MaintenanceRecord.belongsTo(db.Tool, {
+      foreignKey: 'toolId',
+      as: 'tool',
+      onDelete: 'CASCADE'
+    });
 
 module.exports = db; 

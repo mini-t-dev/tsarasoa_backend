@@ -35,6 +35,14 @@ router.post('/materiaux/exit',
 
 router.get('/materiaux/:materialId/history', chantierController.getMaterialHistory);
 
+router.post('/tools', chantierController.createTool);
+router.get('/tools', chantierController.getAllTools);
+router.get('/tools/:id', chantierController.getToolById);
+router.put('/tools/:id', chantierController.updateTool);
+router.delete('/tools/:id', chantierController.deleteTool);
+
+router.post('/tools/:id/maintenance', chantierController.createMaintenance);
+
 
 // Material Consumption Routes
 // router.post('/consommation', chantierController.createConsommation);
