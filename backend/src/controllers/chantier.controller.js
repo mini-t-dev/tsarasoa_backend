@@ -1415,3 +1415,66 @@ exports.updateOutillage = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 }; 
+
+// Historique
+exports.getChantierHistory = async (req, res) => {
+  try {
+    const history = [];
+
+    // 1. Projets terminés
+    const projetsTermines = await ProjetChantier.findAll({
+      where: { status: 'completed' }
+    });
+    projetsTermines.forEach(p => {
+      history.push({
+        id: p.id,
+        type: 'project_completed',
+        title: `Projet ${p.name} Terminé`,
+        description: `${p.name} terminé avec succès.`,
+        date: p.updatedAt,
+        project: p.name,
+        client: p.client,
+        value: parseFloat(p.budget),
+        details: {
+          duration: `${Math.ceil((new Date(p.endDate) - new Date(p.startDate)) / (1000 * 60 * 60 * 24))} jours`,
+          budget: p.budget,
+          savings: parseFloat(p.budget) - parseFloat(p.spent),
+          team: 'Non défini'
+        }
+      });
+    });
+
+    // 2. Projets démarrés
+    const projetsDebutes = await ProjetChantier.findAll({
+      where: { status: 'in_progress' }
+    });
+    projetsDebutes.forEach(p => {
+      history.push({
+        id: p.id,
+        type: 'project_started',
+        title: `Démarrage ${p.name}`,
+        description: `Début des travaux : ${p.name}`,
+        date: p.startDate,
+        project: p.name,
+        client: p.client,
+        value: parseFloat(p.budget),
+        details: {
+          duration: 'Non défini',
+          team: 'Non défini',
+          type: 'Construction'
+        }
+      });
+    });
+
+    // 3. Mouvements de matériaux (à faire si tu as un modèle Movement ou allocation)
+    // ...
+
+    // 4. Maintenances outils (pareil ici)
+    // ...
+
+    res.json(history);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Erreur serveur' });
+  }
+};

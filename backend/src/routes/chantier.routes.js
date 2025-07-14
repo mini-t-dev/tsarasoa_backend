@@ -53,4 +53,7 @@ router.post('/outillage', chantierController.createOutillage);
 router.get('/outillage', chantierController.getAllOutillages);
 router.put('/outillage/:id', chantierController.updateOutillage);
 
+// History Routes
+router.get('/historique', chantierController.getChantierHistory);
+
 module.exports = router; 
