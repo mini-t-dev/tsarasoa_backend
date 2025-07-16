@@ -1466,15 +1466,140 @@ exports.getChantierHistory = async (req, res) => {
       });
     });
 
-    // 3. Mouvements de matériaux (à faire si tu as un modèle Movement ou allocation)
-    // ...
+    // Mouvements de matériaux
+    try {
+      // Vérifier d'abord si MaterialMovement existe
+      if (typeof MaterialMovement !== 'undefined') {
+        const mouvementsMateriaux = await MaterialMovement.findAll({
+          include: [
+            {
+              model: Material,
+              as: 'material',
+              attributes: ['id', 'name', 'category', 'unit'],
+              required: false // LEFT JOIN au lieu de INNER JOIN
+            }
+          ],
+          order: [['date', 'DESC']]
+        });
+        console.log(`Mouvements de matériaux trouvés: ${mouvementsMateriaux.length}`);
 
-    // 4. Maintenances outils (pareil ici)
-    // ...
+        mouvementsMateriaux.forEach(mouvement => {
+          const typeLabels = {
+            'entry': 'Entrée de matériau',
+            'exit': 'Sortie de matériau',
+            'transfer': 'Transfert de matériau',
+            'return': 'Retour de matériau'
+          };
 
-    res.json(history);
+          const typeDescriptions = {
+            'entry': 'Réception de matériau',
+            'exit': 'Utilisation de matériau',
+            'transfer': 'Transfert de matériau',
+            'return': 'Retour de matériau'
+          };
+
+          history.push({
+            id: `material_movement_${mouvement.id}`,
+            type: 'material_movement',
+            subType: mouvement.type,
+            title: `${typeLabels[mouvement.type]} - ${mouvement.materialName}`,
+            description: `${typeDescriptions[mouvement.type]} : ${mouvement.quantity} ${mouvement.unit} de ${mouvement.materialName}`,
+            date: mouvement.date,
+            project: mouvement.projectName || 'Aucun projet',
+            client: 'N/A',
+            value: parseFloat(mouvement.totalValue) || 0,
+            details: {
+              material: mouvement.materialName,
+              category: mouvement.material?.category || 'Non défini',
+              quantity: mouvement.quantity,
+              unit: mouvement.unit,
+              reason: mouvement.reason,
+              supplier: mouvement.supplier || 'Non défini',
+              unitPrice: parseFloat(mouvement.unitPrice) || 0,
+              totalValue: parseFloat(mouvement.totalValue) || 0,
+              fromLocation: mouvement.fromLocation || 'Non défini',
+              toLocation: mouvement.toLocation || 'Non défini',
+              notes: mouvement.notes || ''
+            }
+          });
+        });
+      } else {
+        console.log("MaterialMovement n'est pas défini, on passe...");
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des mouvements de matériaux:", error);
+    }
+
+    // 4. Maintenances outils
+    try {
+      // Vérifier d'abord si MaintenanceRecord existe
+      if (typeof MaintenanceRecord !== 'undefined') {
+        const maintenances = await MaintenanceRecord.findAll({
+          include: [
+            {
+              model: Tool,
+              as: 'tool',
+              attributes: ['id', 'name', 'category', 'status'],
+              // required: false // LEFT JOIN au lieu de INNER JOIN
+            }
+          ],
+          order: [['performedDate', 'DESC']]
+        });
+        console.log(`Maintenances trouvées: ${maintenances.length}`);
+
+        maintenances.forEach(maintenance => {
+          const typeLabels = {
+            'preventive': 'Maintenance préventive',
+            'corrective': 'Maintenance corrective',
+            'emergency': 'Maintenance d\'urgence'
+          };
+
+          const typeDescriptions = {
+            'preventive': 'Maintenance préventive planifiée',
+            'corrective': 'Réparation suite à un problème',
+            'emergency': 'Intervention d\'urgence'
+          };
+
+          history.push({
+            id: `tool_maintenance_${maintenance.id}`,
+            type: 'tool_maintenance',
+            subType: maintenance.type,
+            title: `${typeLabels[maintenance.type]} - ${maintenance.tool?.name || 'Outil inconnu'}`,
+            description: `${typeDescriptions[maintenance.type]} : ${maintenance.description}`,
+            date: maintenance.performedDate,
+            project: 'Maintenance',
+            client: 'N/A',
+            value: parseFloat(maintenance.cost) || 0,
+            details: {
+              tool: maintenance.tool?.name || 'Outil inconnu',
+              category: maintenance.tool?.category || 'Non défini',
+              // brand: maintenance.tool?.brand || 'Non défini',
+              // model: maintenance.tool?.model || 'Non défini',
+              maintenanceType: maintenance.type,
+              description: maintenance.description,
+              cost: parseFloat(maintenance.cost) || 0,
+              performedBy: maintenance.performedBy,
+              partsReplaced: maintenance.partsReplaced || [],
+              notes: maintenance.notes || ''
+            }
+          });
+        });
+      } else {
+        console.log("MaintenanceRecord n'est pas défini, on passe...");
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des maintenances:", error);
+    }
+
+    // Trier tout l'historique par date (plus récent en premier)
+    history.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json({history});
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Erreur serveur' });
+    console.error('Erreur lors de la récupération de l\'historique:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur interne du serveur lors de la récupération de l\'historique'
+    });
   }
 };
