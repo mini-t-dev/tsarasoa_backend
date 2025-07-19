@@ -1603,3 +1603,139 @@ exports.getChantierHistory = async (req, res) => {
     });
   }
 };
+
+// Vue d'ensemble
+exports.getProjectStats = async (req, res) => {
+  try {
+    const [total, inProgress, completed, onHold, cancelled] = await Promise.all([
+      ProjetChantier.count(),
+      ProjetChantier.count({ where: { status: 'in_progress' } }),
+      ProjetChantier.count({ where: { status: 'completed' } }),
+      ProjetChantier.count({ where: { status: 'on_hold' } }),
+      ProjetChantier.count({ where: { status: 'cancelled' } }),
+    ]);
+
+    res.status(200).json({
+      message: "Statistiques récupérées avec succès",
+      data: {
+        total,
+        inProgress,
+        completed,
+        onHold,
+        cancelled
+      }
+    });
+  } catch (error) {
+    console.error('Erreur lors de la récupération des stats:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération des statistiques",
+      error: error.message
+    });
+  }
+};
+
+exports.getMaterialStats = async (req, res) => {
+  try {
+    const [total, lowStock] = await Promise.all([
+      Material.count(),
+      Material.count({ where: { status: 'low_stock' } })
+    ]);
+
+    res.status(200).json({
+      message: "Statistiques des matériaux récupérées avec succès",
+      data: {
+        totalMaterials: total,
+        lowStockItems: lowStock
+      }
+    });
+  } catch (error) {
+    console.error("Erreur lors de la récupération des stats matériaux:", error);
+    res.status(500).json({
+      message: "Erreur serveur",
+      error: error.message
+    });
+  }
+};
+
+exports.getToolsStats = async (req, res) => {
+  try {
+    console.log("Début récupération outils");
+
+    const totalTools = await Tool.count();
+    console.log("Total tools:", totalTools);
+
+    const toolsInUse = await Tool.count({ where: { status: 'in_use' } });
+    console.log("Tools in use:", toolsInUse);
+
+    const underMaintenance = await Tool.count({ where: { status: 'maintenance' } });
+    console.log("Under maintenance:", underMaintenance);
+
+    res.json({
+      data: {
+        toolsInUse,
+        underMaintenance,
+        totalTools
+      }
+    });
+  } catch (error) {
+    console.error("Erreur dans getToolsStats :", error);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+};
+
+exports.findInProgressProjects = async (req, res) => {
+  try {
+    const projects = await ProjetChantier.findAll({ 
+      where: { status: 'in_progress' },
+      order: [['endDate', 'ASC']]
+    });
+    res.json(projects);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getRecentMaterialMovements = async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 5;
+    
+    const movements = await MaterialMovement.findAll({
+      where: {
+        type: ['entry', 'exit']
+      },
+      order: [['date', 'DESC']],
+      limit,
+      include: [
+        {
+          model: Material,
+          as: 'material',
+          attributes: ['name', 'unit'],
+          required: false
+        },
+        {
+          model: ProjetChantier, // Utilisez le bon modèle
+          as: 'projet_chantier', // Utilisez le même alias que dans votre association
+          attributes: ['name'],
+          required: false
+        }
+      ]
+    });
+
+    const formattedMovements = movements.map(movement => ({
+      id: movement.id,
+      type: movement.type,
+      material: movement.material?.name || movement.materialName,
+      quantity: movement.quantity,
+      unit: movement.material?.unit || movement.unit,
+      project: movement.projet_chantier?.name || movement.projectName, // Adaptez aussi ici
+      supplier: movement.supplier,
+      value: movement.totalValue,
+      date: movement.date.toISOString().split('T')[0]
+    }));
+
+    res.json(formattedMovements);
+  } catch (error) {
+    console.error('Erreur:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+};

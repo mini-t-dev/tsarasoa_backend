@@ -5,10 +5,12 @@ const chantierController = require('../controllers/chantier.controller');
 // Projet Chantier Routes
 router.post('/projets', chantierController.createProject);
 router.get('/projets', chantierController.findAllProject);
+router.get('/projets/en-cours', chantierController.findInProgressProjects);
 router.get('/projets/:id', chantierController.findOneProject);
 router.put('/projets/:id', chantierController.updateProject);
 router.delete('/projets/:id', chantierController.deleteProject);
 router.post('/projets/:id/allocations', chantierController.addMaterialProject);
+router.get('/stats', chantierController.getProjectStats);
 
 // Material Routes
 router.post('/materiaux', chantierController.createMaterial);
@@ -16,6 +18,7 @@ router.get('/materiaux', chantierController.findAllMaterials);
 router.put('/materiaux/:id', chantierController.updateMaterial);
 router.delete('/materiaux/:id', chantierController.deleteMaterial);
 router.delete('/materiaux', chantierController.deleteMultipleMaterial);
+router.get('/materiaux/stats', chantierController.getMaterialStats);
 
 router.post('/materiaux/entry',
   (req, res, next) => {
@@ -37,6 +40,7 @@ router.get('/materiaux/:materialId/history', chantierController.getMaterialHisto
 
 router.post('/tools', chantierController.createTool);
 router.get('/tools', chantierController.getAllTools);
+router.get('/tools/stats', chantierController.getToolsStats);
 router.get('/tools/:id', chantierController.getToolById);
 router.put('/tools/:id', chantierController.updateTool);
 router.delete('/tools/:id', chantierController.deleteTool);
@@ -55,5 +59,8 @@ router.put('/outillage/:id', chantierController.updateOutillage);
 
 // History Routes
 router.get('/historique', chantierController.getChantierHistory);
+
+// Vue d'ensemble
+router.get('/mouvementsrecents', chantierController.getRecentMaterialMovements);
 
 module.exports = router; 
