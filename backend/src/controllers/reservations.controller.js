@@ -3,98 +3,524 @@ const Reservation = db.reservations;
 const Chambre = db.chambres;
 const Client = db.clients;
 const Prestation = db.prestations;
+const Activite = db.Activite;
+const TypeActivite = db.TypeActivite;
+const ReservationActivite = db.ReservationActivite;
 const { Op } = db.Sequelize;
+const sequelize = db.sequelize;
+
+const moment = require('moment');
 
 // Create une nouvelle réservation
+// Fonction pour générer un numéro de confirmation unique
+const generateConfirmationNumber = () => {
+  return 'RSV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+};
+
 exports.create = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  
   try {
-    // Check if client exists
-    const client = await Client.findByPk(req.body.client_id);
-    if (!client) {
-      return res.status(404).json({ message: `Client avec ID=${req.body.client_id} non trouvé` });
+    const data = req.body;
+
+    console.log("les data sont ", data)
+    
+    // Validation des données requises
+    if (!data.clientName || !data.clientEmail || !data.checkIn || !data.checkOut || !data.roomType) {
+      await transaction.rollback();
+      return res.status(400).json({ 
+        message: 'Données requises manquantes (clientName, clientEmail, checkIn, checkOut, roomType)' 
+      });
     }
     
-    // Check if room exists
-    const chambre = await Chambre.findByPk(req.body.chambre_id);
-    if (!chambre) {
-      return res.status(404).json({ message: `Chambre avec ID=${req.body.chambre_id} non trouvée` });
-    }
+    // 1. Créer un client
+    const client = await Client.create({
+      nom: data.clientName.split(' ')[0] || data.clientName,
+      prenom: data.clientName.split(' ').slice(1).join(' ') || '',
+      mail: data.clientEmail,
+      telephone: data.clientPhone || ''
+    }, { transaction });
     
-    // Check if room is available for the date range
-    const existingReservations = await Reservation.findAll({
+    // 2. Trouver une chambre disponible du type demandé
+    const chambresDisponibles = await Chambre.findAll({
       where: {
-        chambre_id: req.body.chambre_id,
-        statut: {
-          [Op.ne]: 'annulée'
-        },
-        [Op.or]: [
-          {
-            date_debut: {
-              [Op.between]: [req.body.date_debut, req.body.date_fin]
-            }
-          },
-          {
-            date_fin: {
-              [Op.between]: [req.body.date_debut, req.body.date_fin]
-            }
-          },
-          {
-            [Op.and]: [
-              {
-                date_debut: {
-                  [Op.lte]: req.body.date_debut
-                }
-              },
-              {
-                date_fin: {
-                  [Op.gte]: req.body.date_fin
-                }
-              }
-            ]
-          }
-        ]
+        type: data.roomType,
+        statut: 'available'
       }
     });
     
-    if (existingReservations.length > 0) {
-      return res.status(400).json({ message: 'La chambre est déjà réservée pour cette période' });
+    // 3. Trouver une chambre sans réservation dans la période donnée
+    let chambreDisponible = null;
+    for (const chambre of chambresDisponibles) {
+      const conflits = await Reservation.findOne({
+        where: {
+          chambre_id: chambre.id,
+          statut: { [Op.notIn]: ['cancelled', 'checked-out'] },
+          [Op.or]: [
+            {
+              date_debut: { [Op.between]: [data.checkIn, data.checkOut] }
+            },
+            {
+              date_fin: { [Op.between]: [data.checkIn, data.checkOut] }
+            },
+            {
+              [Op.and]: [
+                { date_debut: { [Op.lte]: data.checkIn } },
+                { date_fin: { [Op.gte]: data.checkOut } }
+              ]
+            }
+          ]
+        }
+      });
+      
+      if (!conflits) {
+        chambreDisponible = chambre;
+        break;
+      }
     }
     
-    // Create reservation
-    const newReservation = await Reservation.create(req.body);
+    if (!chambreDisponible) {
+      await transaction.rollback();
+      return res.status(400).json({ 
+        message: 'Aucune chambre disponible pour ce type et ces dates' 
+      });
+    }
     
-    res.status(201).json(newReservation);
+    // 4. Générer un numéro de confirmation unique
+    const confirmationNumber = generateConfirmationNumber();
+    
+    // 5. Créer la réservation
+    const reservation = await Reservation.create({
+      client_id: client.id,
+      client_name: data.clientName,
+      client_email: data.clientEmail,
+      client_phone: data.clientPhone || '',
+      chambre_id: chambreDisponible.id,
+      room_type: data.roomType,
+      room_number: data.roomNumber || chambreDisponible.numero,
+      date_debut: data.checkIn,
+      date_fin: data.checkOut,
+      number_of_guests: data.numberOfGuests || 1,
+      total_amount: data.totalAmount || 0,
+      statut: 'en_attente',
+      special_requests: data.specialRequests || null,
+      created_at: new Date(),
+      updated_at: new Date()
+    }, { transaction });
+    
+    
+    // 7. Traiter les activités sélectionnées
+    // if (data.activities && data.activities.length > 0) {
+    //   const reservationActivites = data.activities.map(activity => ({
+    //     reservation_id: reservation.id,
+    //     activity_id: activity.id,
+    //     scheduled_date: activity.scheduledDate,
+    //     quantity: activity.quantity || 1,
+    //     unit_price: activity.price || 0,
+    //     total_price: activity.totalPrice || 0
+    //   }));
+      
+    //   await ReservationActivite.bulkCreate(reservationActivites, { transaction });
+    // }
+    
+    if (data.activities && data.activities.length > 0) {
+      const reservationActivites = [];
+      
+      console.log("test *****************************")
+
+      for (const activityTypeKey of data.activities) {
+        //const [activityId, typeId] = activityTypeKey.id.split('-');
+        
+        // Vérifier que le type d'activité existe
+        const typeActivite = await TypeActivite.findOne({
+          where: {
+            id: activityTypeKey.typeActiviteId,
+          }
+        });
+
+        console.log(" type ",activityTypeKey.typeActiviteId)
+        
+        if (typeActivite) {
+          console.log("activity type", typeActivite)
+          reservationActivites.push({
+            reservation_id: reservation.id,
+            type_activite_id: activityTypeKey.typeActiviteId
+          });
+        }
+      }
+      
+      // Créer les associations réservation-activités
+      if (reservationActivites.length > 0) {
+        await ReservationActivite.bulkCreate(reservationActivites, { transaction });
+      }
+    }
+    
+
+    // Commit de la transaction
+    await transaction.commit();
+    
+    // Récupérer la réservation complète avec les relations
+    const reservationComplete = await Reservation.findByPk(reservation.id, {
+      include: [
+        
+        {
+          model: ReservationActivite,
+          as: 'activites'
+        }
+      ]
+    });
+
+    res.status(201).json({ 
+      message: 'Réservation créée avec succès',
+      reservation: reservationComplete,
+      confirmationNumber: confirmationNumber
+    });
+    
   } catch (error) {
-    res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la création de la réservation'
+    // await transaction.rollback();
+    console.error("Erreur lors de la création de la réservation:", error);
+    res.status(500).json({ 
+      message: error.message || 'Erreur lors de la réservation' 
     });
   }
 };
 
-// Get toutes les réservations
+// Fonction utilitaire pour mapper le statut
+function mapStatutForDashboard(statut) {
+  const statusMap = {
+    'confirmée': 'confirmed',
+    'en_attente': 'pending',
+    'annulée': 'cancelled'
+  };
+  return statusMap[statut] || 'pending';
+}
+
+// Get toutes les réservations avec activités
 exports.findAll = async (req, res) => {
   try {
     const reservations = await Reservation.findAll({
       include: [
         {
           model: Client,
-          attributes: ['nom', 'prenom', 'email', 'telephone']
+          attributes: ['id', 'nom', 'prenom', 'mail', 'telephone']
         },
         {
           model: Chambre,
-          attributes: ['nom_chambre', 'type', 'prix']
+          attributes: ['id', 'number', 'type', 'price']
+        },
+        {
+          model: ReservationActivite,
+          as: 'activites', 
+          attributes: ['id', 'type_activite_id', 'createdAt', 'updatedAt'],
+          include: [
+            {
+              model: TypeActivite,
+              as: 'typeActivite', 
+              attributes: ['id', 'type', 'prix'],
+              include: [
+                {
+                  model: Activite,
+                  as: 'activite', 
+                  attributes: ['id', 'nom', 'description']
+                }
+              ]
+            }
+          ]
         }
       ],
       order: [['date_debut', 'DESC']]
     });
-    
-    res.status(200).json(reservations);
+
+    const formatted = reservations.map(r => {
+      const checkIn = new Date(r.date_debut);
+      const checkOut = new Date(r.date_fin);
+      const dayInMs = 1000 * 60 * 60 * 24;
+
+      // Calcul du nombre de jours, minimum 1 jour
+      const durationDays = Math.max(1, Math.ceil((checkOut - checkIn) / dayInMs));
+
+      const roomPrice = parseFloat(r.chambre.price || 0);
+      const roomTotal = durationDays * roomPrice;
+
+      // Calcul du prix total des activités
+      const activitiesTotal = r.activites?.reduce((sum, resAct) => {
+        return sum + parseFloat(resAct.typeActivite?.prix || 0);
+      }, 0) || 0;
+
+      const totalAmount = roomTotal + activitiesTotal;
+
+      // Formatage des activités
+      const activities = r.activites?.map(resAct => ({
+        id: resAct.id.toString(),
+        reservationId: r.id.toString(),
+        typeActiviteId: resAct.type_activite_id.toString(),
+        activityName: resAct.typeActivite?.activite?.nom || '',
+        activityType: resAct.typeActivite?.type || '',
+        price: parseFloat(resAct.typeActivite?.prix || 0),
+        createdAt: resAct.createdAt?.toISOString?.() || null,
+        updatedAt: resAct.updatedAt?.toISOString?.() || null
+      })) || [];
+
+      return {
+        id: r.id.toString(),
+        confirmationNumber: `RES-${r.id.toString().padStart(6, '0')}`,
+        clientId: r.client_id.toString(),
+        clientName: `${r.client.nom} ${r.client.prenom}`,
+        clientEmail: r.client.mail,
+        clientPhone: r.client.telephone,
+        checkIn: r.date_debut,
+        checkOut: r.date_fin,
+        roomType: r.chambre.type,
+        roomNumber: r.chambre.number,
+        numberOfGuests: 1,
+        totalAmount,
+        status: mapStatut(r.statut),
+        activities,
+        createdAt: r.createdAt?.toISOString?.() || null,
+        updatedAt: r.updatedAt?.toISOString?.() || null
+      };
+    });
+
+    res.status(200).json(formatted);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des réservations'
+      message: error.message || 'Erreur lors de la récupération des réservations'
     });
   }
 };
+
+exports.getDashboardOverview = async (req, res) => {
+  try {
+    const today = moment().format('YYYY-MM-DD');
+    const yesterday = moment().subtract(1, 'day').format('YYYY-MM-DD');
+    
+    // Statistiques du jour
+    const todayStats = await getTodayStats(today, yesterday);
+    
+    // Arrivées prochaines
+    const upcomingArrivals = await getUpcomingArrivals(today);
+    
+    // Alertes et notifications (exemple basique)
+    const alerts = await getRecentAlerts();
+    
+    res.status(200).json({
+      todayStats,
+      upcomingArrivals,
+      alerts
+    });
+    
+  } catch (error) {
+    console.log("l'erreur survenue", error)
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des statistiques du dashboard'
+    });
+
+  }
+};
+
+// Fonction pour obtenir les statistiques du jour
+async function getTodayStats(today, yesterday) {
+  try {
+    // Arrivées aujourd'hui
+    const arrivalsToday = await Reservation.count({
+      where: {
+        date_debut: today,
+        statut: {
+          [Op.ne]: 'annulée'
+        }
+      }
+    });
+
+    // Départs aujourd'hui
+    const departuresToday = await Reservation.count({
+      where: {
+        date_fin: today,
+        // statut: 'confirmée'
+      }
+    });
+
+    // Calcul du taux d'occupation aujourd'hui
+    const occupiedRoomsToday = await Reservation.count({
+      where: {
+        date_debut: {
+          [Op.lte]: today
+        },
+        date_fin: {
+          [Op.gt]: today
+        },
+        // statut: 'confirmée'
+      }
+    });
+
+    // Taux d'occupation hier (pour comparaison)
+    const occupiedRoomsYesterday = await Reservation.count({
+      where: {
+        date_debut: {
+          [Op.lte]: yesterday
+        },
+        date_fin: {
+          [Op.gt]: yesterday
+        },
+        // statut: 'confirmée'
+      }
+    });
+
+    // Supposons 100 chambres au total (à ajuster selon votre configuration)
+
+    const totalRooms = await Chambre.count();
+    const occupancyRate = Math.round((occupiedRoomsToday / totalRooms) * 100);
+    const occupancyRateYesterday = Math.round((occupiedRoomsYesterday / totalRooms) * 100);
+    const occupancyChange = occupancyRate - occupancyRateYesterday;
+
+    // Calcul du revenu du jour (estimation basée sur les arrivées)
+    const todayRevenue = await Reservation.sum('chambre.price', {
+      where: {
+        date_debut: today,
+        // statut: 'confirmée'
+      },
+      include: [
+        {
+          model: Chambre,
+          attributes: ['price']
+        }
+      ]
+    });
+
+    return {
+      arrivals: arrivalsToday,
+      departures: departuresToday,
+      occupancy: occupancyRate,
+      occupancyChange: occupancyChange,
+      revenue: todayRevenue || 0
+    };
+    
+  } catch (error) {
+
+    console.log("l'erreur survenue", error)
+    throw new Error('Erreur lors du calcul des statistiques du jour: ' + error.message);
+  }
+}
+
+// Fonction pour obtenir les arrivées prochaines
+async function getUpcomingArrivals(today) {
+  try {
+    const arrivals = await Reservation.findAll({
+      where: {
+        date_debut: today,
+        statut: {
+          [Op.ne]: 'annulée'
+        }
+      },
+      include: [
+        {
+          model: Client,
+          attributes: ['id', 'nom', 'prenom']
+        },
+        {
+          model: Chambre,
+          attributes: ['id', 'number', 'type']
+        }
+      ],
+      order: [['date_debut', 'ASC']],
+      limit: 10
+    });
+
+    return arrivals.map(arrival => ({
+      id: arrival.id.toString(),
+      clientName: `${arrival.client.nom} ${arrival.client.prenom}`,
+      roomType: arrival.chambre.type,
+      roomNumber: arrival.chambre.number,
+      checkIn: "14:00", // Heure par défaut (à ajuster selon vos besoins)
+      guests: 1, // Valeur par défaut si pas de champ disponible
+      status: mapStatutForDashboard(arrival.statut)
+    }));
+    
+  } catch (error) {
+
+    console.log("l'erreur survenue", error)
+    throw new Error('Erreur lors de la récupération des arrivées: ' + error.message);
+  }
+}
+
+// Fonction pour obtenir les alertes récentes
+async function getRecentAlerts() {
+  try {
+    const alerts = [];
+    const today = moment().format('YYYY-MM-DD');
+    
+    // Nouvelles réservations aujourd'hui
+    const newReservationsToday = await Reservation.count({
+      where: {
+        createdAt: {
+          [Op.gte]: moment().startOf('day').toDate()
+        }
+      }
+    });
+
+    if (newReservationsToday > 0) {
+      alerts.push({
+        id: "new_reservations",
+        type: "info",
+        message: `${newReservationsToday} nouvelle(s) réservation(s) aujourd'hui`,
+        time: "Aujourd'hui"
+      });
+    }
+
+    // Réservations en attente
+    const pendingReservations = await Reservation.count({
+      where: {
+        statut: 'en_attente',
+        date_debut: {
+          [Op.gte]: today
+        }
+      }
+    });
+
+    if (pendingReservations > 0) {
+      alerts.push({
+        id: "pending_reservations",
+        type: "warning",
+        message: `${pendingReservations} réservation(s) en attente de confirmation`,
+        time: "Maintenant"
+      });
+    }
+
+    // Check-outs récents
+    const recentCheckouts = await Reservation.count({
+      where: {
+        date_fin: today,
+        // statut: 'confirmée'
+      }
+    });
+
+    if (recentCheckouts > 0) {
+      alerts.push({
+        id: "recent_checkouts",
+        type: "success",
+        message: `${recentCheckouts} check-out(s) terminé(s) aujourd'hui`,
+        time: "Aujourd'hui"
+      });
+    }
+
+    return alerts.slice(0, 5); // Limiter à 5 alertes max
+    
+  } catch (error) {
+
+    console.log("l'erreur survenue", error)
+    throw new Error('Erreur lors de la récupération des alertes: ' + error.message);
+  }
+}
+
+
+// Convertit les statuts internes vers les statuts de l'interface
+function mapStatut(statut) {
+  switch (statut) {
+    case 'confirmée': return 'confirmed';
+    case 'en_attente': return 'pending';
+    case 'annulée': return 'cancelled';
+    default: return 'pending';
+  }
+}
 
 // Get une réservation par son ID
 exports.findOne = async (req, res) => {
@@ -193,78 +619,156 @@ exports.findByDateRange = async (req, res) => {
 
 // Update une réservation
 exports.update = async (req, res) => {
-  const { id } = req.params;
-  
   try {
-    const reservation = await Reservation.findByPk(id);
-    
+    const { id } = req.params;
+    const data = req.body;
+
+    // 1. Vérifier que la réservation existe
+    const reservation = await Reservation.findByPk(id, {
+      include: [
+        {
+          model: Client,
+          as: 'client'
+        },
+        {
+          model: Chambre,
+          as: 'chambre'
+        }
+      ]
+    });
+
     if (!reservation) {
-      return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+      return res.status(404).json({ message: 'Réservation non trouvée' });
     }
+
+    // 2. Mettre à jour les informations du client
+    if (reservation.client) {
+      await Client.update({
+        nom: data.nom,
+        prenom: data.prenom,
+        mail: data.mail,
+        telephone: data.telephone
+      }, {
+        where: { id: reservation.client.id }
+      });
+    }
+
+    // 3. Vérifier si le type de chambre a changé
+    let nouvelleChambre = reservation.chambre;
     
-    // If changing room or dates, check availability
-    if (
-      (req.body.chambre_id && req.body.chambre_id != reservation.chambre_id) ||
-      (req.body.date_debut && req.body.date_debut != reservation.date_debut) ||
-      (req.body.date_fin && req.body.date_fin != reservation.date_fin)
-    ) {
-      const chambreId = req.body.chambre_id || reservation.chambre_id;
-      const dateDebut = req.body.date_debut || reservation.date_debut;
-      const dateFin = req.body.date_fin || reservation.date_fin;
-      
-      const existingReservations = await Reservation.findAll({
+    if (data.typeChambre !== reservation.chambre.type) {
+      // Trouver une chambre disponible du nouveau type
+      const chambresDisponibles = await Chambre.findAll({
         where: {
-          id: { [Op.ne]: id },
-          chambre_id: chambreId,
-          statut: {
-            [Op.ne]: 'annulée'
-          },
+          type: data.typeChambre,
+          statut: 'available'
+        }
+      });
+
+      // Vérifier les conflits pour les nouvelles dates
+      let chambreDisponible = null;
+
+      for (const chambre of chambresDisponibles) {
+        const conflits = await Reservation.findOne({
+          where: {
+            chambre_id: chambre.id,
+            id: { [Op.ne]: id }, // Exclure la réservation actuelle
+            statut: { [Op.ne]: 'annulée' },
+            [Op.or]: [
+              {
+                date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
+              },
+              {
+                date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
+              },
+              {
+                [Op.and]: [
+                  { date_debut: { [Op.lte]: data.dateDebut } },
+                  { date_fin: { [Op.gte]: data.dateFin } }
+                ]
+              }
+            ]
+          }
+        });
+
+        if (!conflits) {
+          chambreDisponible = chambre;
+          break;
+        }
+      }
+
+      if (!chambreDisponible) {
+        return res.status(400).json({ 
+          message: 'Aucune chambre disponible pour ce nouveau type et ces dates' 
+        });
+      }
+
+      nouvelleChambre = chambreDisponible;
+    } else {
+      // Même type de chambre, vérifier les conflits de dates
+      const conflits = await Reservation.findOne({
+        where: {
+          chambre_id: reservation.chambre.id,
+          id: { [Op.ne]: id }, // Exclure la réservation actuelle
+          statut: { [Op.ne]: 'annulée' },
           [Op.or]: [
             {
-              date_debut: {
-                [Op.between]: [dateDebut, dateFin]
-              }
+              date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
             },
             {
-              date_fin: {
-                [Op.between]: [dateDebut, dateFin]
-              }
+              date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
             },
             {
               [Op.and]: [
-                {
-                  date_debut: {
-                    [Op.lte]: dateDebut
-                  }
-                },
-                {
-                  date_fin: {
-                    [Op.gte]: dateFin
-                  }
-                }
+                { date_debut: { [Op.lte]: data.dateDebut } },
+                { date_fin: { [Op.gte]: data.dateFin } }
               ]
             }
           ]
         }
       });
-      
-      if (existingReservations.length > 0) {
-        return res.status(400).json({ message: 'La chambre est déjà réservée pour cette période' });
+
+      if (conflits) {
+        return res.status(400).json({ 
+          message: 'Conflit de dates avec une autre réservation pour cette chambre' 
+        });
       }
     }
-    
-    const [updated] = await Reservation.update(req.body, {
-      where: { id }
+
+    // 4. Mettre à jour la réservation
+    await Reservation.update({
+      chambre_id: nouvelleChambre.id,
+      date_debut: data.dateDebut,
+      date_fin: data.dateFin,
+      // Optionnel: mettre à jour le statut ou autres champs
+      // statut: data.statut || reservation.statut
+    }, {
+      where: { id: id }
     });
-    
-    if (updated === 0) {
-      return res.status(404).json({ message: `Impossible de mettre à jour la réservation avec ID=${id}` });
-    }
-    
-    res.status(200).json({ message: 'Réservation mise à jour avec succès' });
+
+    // 5. Récupérer la réservation mise à jour avec les relations
+    const reservationUpdated = await Reservation.findByPk(id, {
+      include: [
+        {
+          model: Client,
+          as: 'client'
+        },
+        {
+          model: Chambre,
+          as: 'chambre'
+        }
+      ]
+    });
+
+    res.status(200).json({ 
+      message: 'Réservation mise à jour avec succès',
+      reservation: reservationUpdated 
+    });
+
   } catch (error) {
-    res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la mise à jour de la réservation avec ID=${id}`
+    console.error('Erreur lors de la mise à jour:', error);
+    res.status(500).json({ 
+      message: error.message || 'Erreur lors de la mise à jour de la réservation' 
     });
   }
 };
@@ -316,3 +820,661 @@ exports.addService = async (req, res) => {
     });
   }
 }; 
+
+exports.findByRoom = async (req, res) => {
+  const chambreId = req.params.chambreId;
+
+  try {
+    const reservations = await Reservation.findAll({
+      where: { chambre_id: chambreId },
+      include: [
+        {
+          model: Client,
+          attributes: ['nom', 'prenom']
+        }
+      ],
+      order: [['date_debut', 'DESC']]
+    });
+
+    const formatted = reservations.map(r => ({
+      id: r.id.toString(),
+      clientName: `${r.client.nom} ${r.client.prenom}`,
+      checkIn: r.date_debut,
+      checkOut: r.date_fin,
+      statut: r.statut
+    }));
+
+    res.status(200).json(formatted);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des réservations de la chambre'
+    });
+  }
+};
+
+
+// Fonction utilitaire pour calculer les dates selon la période
+const getPeriodDates = (period) => {
+  const now = new Date();
+  const startDate = new Date();
+  
+  switch (period) {
+    case '1month':
+      startDate.setMonth(now.getMonth() - 1);
+      break;
+    case '3months':
+      startDate.setMonth(now.getMonth() - 3);
+      break;
+    case '6months':
+      startDate.setMonth(now.getMonth() - 6);
+      break;
+    case '1year':
+      startDate.setFullYear(now.getFullYear() - 1);
+      break;
+    default:
+      startDate.setMonth(now.getMonth() - 6);
+  }
+  
+  return { startDate, endDate: now };
+};
+
+// Fonction pour calculer le nombre de nuits
+const calculateNights = (dateDebut, dateFin) => {
+  const start = new Date(dateDebut);
+  const end = new Date(dateFin);
+  const diffTime = Math.abs(end - start);
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+};
+
+// Obtenir les KPI principaux
+exports.getKPIs = async (req, res) => {
+  try {
+    const { period = '6months' } = req.query;
+    const { startDate, endDate } = getPeriodDates(period);
+    
+    // Obtenir les réservations pour la période courante
+    const currentReservations = await Reservation.findAll({
+      where: {
+        date_debut: {
+          [Op.between]: [startDate, endDate]
+        }
+      },
+      include: [
+        {
+          model: Chambre,
+          attributes: ['price', 'type']
+        }
+      ]
+    });
+
+    // Obtenir les réservations pour la période précédente (pour comparaison)
+    const previousStartDate = new Date(startDate);
+    const previousEndDate = new Date(startDate);
+    const timeDiff = endDate - startDate;
+    previousStartDate.setTime(previousStartDate.getTime() - timeDiff);
+    
+    const previousReservations = await Reservation.findAll({
+      where: {
+        date_debut: {
+          [Op.between]: [previousStartDate, previousEndDate]
+        }
+      },
+      include: [
+        {
+          model: Chambre,
+          attributes: ['price', 'type']
+        }
+      ]
+    });
+
+    // Calculer le nombre total de chambres (pour le taux d'occupation)
+    const totalChambres = await Chambre.count();
+    
+    // Calculer les métriques pour la période courante
+    const currentConfirmed = currentReservations//.filter(r => r.statut === 'confirmée');
+    const currentCancelled = currentReservations.filter(r => r.statut === 'annulée');
+    
+    // Taux d'occupation
+    const totalNightsCurrent = currentConfirmed.reduce((sum, r) => {
+      return sum + calculateNights(r.date_debut, r.date_fin);
+    }, 0);
+    const daysBetween = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+    const maxPossibleNights = totalChambres * daysBetween;
+    const occupationRate = (totalNightsCurrent / maxPossibleNights) * 100;
+
+    // Revenus totaux
+    const totalRevenue = currentConfirmed.reduce((sum, r) => {
+      const nights = calculateNights(r.date_debut, r.date_fin);
+      return sum + (r.chambre.price * nights);
+    }, 0);
+
+    // Durée moyenne de séjour
+    const averageStay = currentConfirmed.length > 0 
+      ? totalNightsCurrent / currentConfirmed.length 
+      : 0;
+
+    // Taux d'annulation
+    const cancellationRate = currentReservations.length > 0 
+      ? (currentCancelled.length / currentReservations.length) * 100 
+      : 0;
+
+    // Calculer les métriques pour la période précédente (pour comparaison)
+    const previousConfirmed = previousReservations//.filter(r => r.statut === 'confirmée');
+    const previousCancelled = previousReservations.filter(r => r.statut === 'annulée');
+    
+    const totalNightsPrevious = previousConfirmed.reduce((sum, r) => {
+      return sum + calculateNights(r.date_debut, r.date_fin);
+    }, 0);
+    const previousDaysBetween = Math.ceil((previousEndDate - previousStartDate) / (1000 * 60 * 60 * 24));
+    const previousMaxPossibleNights = totalChambres * previousDaysBetween;
+    const previousOccupationRate = (totalNightsPrevious / previousMaxPossibleNights) * 100;
+
+    const previousRevenue = previousConfirmed.reduce((sum, r) => {
+      const nights = calculateNights(r.date_debut, r.date_fin);
+      return sum + (r.chambre.price * nights);
+    }, 0);
+
+    const previousAverageStay = previousConfirmed.length > 0 
+      ? totalNightsPrevious / previousConfirmed.length 
+      : 0;
+
+    const previousCancellationRate = previousReservations.length > 0 
+      ? (previousCancelled.length / previousReservations.length) * 100 
+      : 0;
+
+    // Calculer les changements
+    const occupationChange = previousOccupationRate > 0 
+      ? ((occupationRate - previousOccupationRate) / previousOccupationRate) * 100 
+      : 0;
+
+    const revenueChange = previousRevenue > 0 
+      ? ((totalRevenue - previousRevenue) / previousRevenue) * 100 
+      : 0;
+
+    const stayChange = averageStay - previousAverageStay;
+
+    const cancellationChange = previousCancellationRate > 0 
+      ? ((cancellationRate - previousCancellationRate) / previousCancellationRate) * 100 
+      : 0;
+
+    const kpiData = [
+      {
+        title: "Taux d'occupation",
+        value: `${occupationRate.toFixed(1)}%`,
+        change: `${occupationChange >= 0 ? '+' : ''}${occupationChange.toFixed(1)}%`,
+        trend: occupationChange >= 0 ? "up" : "down",
+        icon: "Users"
+      },
+      {
+        title: "Revenus totaux",
+        value: `€ ${totalRevenue.toLocaleString()}`,
+        change: `${revenueChange >= 0 ? '+' : ''}${revenueChange.toFixed(1)}%`,
+        trend: revenueChange >= 0 ? "up" : "down",
+        icon: "DollarSign"
+      },
+      {
+        title: "Durée moyenne",
+        value: `${averageStay.toFixed(1)} nuits`,
+        change: `${stayChange >= 0 ? '+' : ''}${stayChange.toFixed(1)}`,
+        trend: stayChange >= 0 ? "up" : "down",
+        icon: "Calendar"
+      },
+      {
+        title: "Taux d'annulation",
+        value: `${cancellationRate.toFixed(1)}%`,
+        change: `${cancellationChange >= 0 ? '+' : ''}${cancellationChange.toFixed(1)}%`,
+        trend: cancellationChange <= 0 ? "up" : "down", // Inversé car moins d'annulations = mieux
+        icon: "TrendingDown"
+      }
+    ];
+
+    res.status(200).json(kpiData);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des KPI'
+    });
+  }
+};
+
+// Obtenir les sources de réservation
+exports.getBookingSources = async (req, res) => {
+  try {
+    const { period = '6months' } = req.query;
+    const { startDate, endDate } = getPeriodDates(period);
+    
+    const reservations = await Reservation.findAll({
+      where: {
+        date_debut: {
+          [Op.between]: [startDate, endDate]
+        },
+        //statut: 'confirmée'
+      },
+      attributes: ['source']
+    });
+
+    // Compter les sources
+    const sourceCounts = {};
+    reservations.forEach(r => {
+      const source = r.source || 'Non spécifié';
+      sourceCounts[source] = (sourceCounts[source] || 0) + 1;
+    });
+
+    const total = reservations.length;
+    
+    // Mapper les sources vers les noms français et couleurs
+    const sourceMapping = {
+      'online': { name: 'En ligne', color: '#3b82f6' },
+      'telephone': { name: 'Téléphone', color: '#10b981' },
+      'walk-in': { name: 'Sur place', color: '#f59e0b' },
+      'partner': { name: 'Partenaires', color: '#ef4444' },
+      'Non spécifié': { name: 'Autres', color: '#6b7280' }
+    };
+
+    const sourceData = Object.entries(sourceCounts).map(([source, count]) => {
+      const mapping = sourceMapping[source] || { name: source, color: '#6b7280' };
+      return {
+        name: mapping.name,
+        value: total > 0 ? Math.round((count / total) * 100) : 0,
+        color: mapping.color
+      };
+    });
+
+    res.status(200).json(sourceData);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des sources'
+    });
+  }
+};
+
+// Obtenir les top performances
+exports.getTopPerformances = async (req, res) => {
+  try {
+    const { period = '6months' } = req.query;
+    const { startDate, endDate } = getPeriodDates(period);
+    
+    const reservations = await Reservation.findAll({
+      where: {
+        date_debut: {
+          [Op.between]: [startDate, endDate]
+        },
+        // statut: 'confirmée'
+      },
+      include: [
+        {
+          model: Chambre,
+          attributes: ['type', 'price']
+        }
+      ]
+    });
+
+    // Meilleur mois
+    const monthlyOccupation = {};
+    reservations.forEach(r => {
+      const month = new Date(r.date_debut).getMonth();
+      const monthName = new Date(r.date_debut).toLocaleDateString('fr-FR', { month: 'long' });
+      monthlyOccupation[monthName] = (monthlyOccupation[monthName] || 0) + 1;
+    });
+
+    const bestMonth = Object.entries(monthlyOccupation).reduce((a, b) => 
+      monthlyOccupation[a[0]] > monthlyOccupation[b[0]] ? a : b
+    );
+
+    // Type de chambre le plus demandé
+    const typeCounts = {};
+    reservations.forEach(r => {
+      const type = r.chambre.type || 'Standard';
+      typeCounts[type] = (typeCounts[type] || 0) + 1;
+    });
+
+    const mostRequestedType = Object.entries(typeCounts).reduce((a, b) => 
+      typeCounts[a[0]] > typeCounts[b[0]] ? a : b
+    );
+
+    // Source principale
+    const sourceCounts = {};
+    reservations.forEach(r => {
+      const source = r.source || 'Non spécifié';
+      sourceCounts[source] = (sourceCounts[source] || 0) + 1;
+    });
+
+    const mainSource = Object.entries(sourceCounts).reduce((a, b) => 
+      sourceCounts[a[0]] > sourceCounts[b[0]] ? a : b
+    );
+
+    // RevPAR moyen (Revenue Per Available Room)
+    const totalRevenue = reservations.reduce((sum, r) => {
+      const nights = calculateNights(r.date_debut, r.date_fin);
+      return sum + (r.chambre.price * nights);
+    }, 0);
+
+    const totalChambres = await Chambre.count();
+    const daysBetween = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+    const revPAR = totalRevenue / (totalChambres * daysBetween);
+
+    const topPerformances = [
+      {
+        label: "Meilleur mois",
+        value: `${bestMonth[0]} (${Math.round((bestMonth[1] / reservations.length) * 100)}%)`,
+        color: "green-300"
+      },
+      {
+        label: "Type le plus demandé",
+        value: mostRequestedType[0],
+        color: "blue-300"
+      },
+      {
+        label: "Source principale",
+        value: `${mainSource[0]} (${Math.round((mainSource[1] / reservations.length) * 100)}%)`,
+        color: "purple-300"
+      },
+      {
+        label: "RevPAR moyen",
+        value: `${revPAR.toFixed(0)}€`,
+        color: "yellow-300"
+      }
+    ];
+
+    res.status(200).json(topPerformances);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des performances'
+    });
+  }
+};
+
+// Obtenir toutes les statistiques en une seule requête
+exports.getAllStatistics = async (req, res) => {
+  try {
+    const { period = '6months' } = req.query;
+    
+    // Utiliser les fonctions existantes
+    const kpiPromise = new Promise((resolve, reject) => {
+      const mockRes = {
+        status: () => ({ json: resolve }),
+        json: reject
+      };
+      exports.getKPIs({ query: { period } }, mockRes);
+    });
+
+    const sourcesPromise = new Promise((resolve, reject) => {
+      const mockRes = {
+        status: () => ({ json: resolve }),
+        json: reject
+      };
+      exports.getBookingSources({ query: { period } }, mockRes);
+    });
+
+    const performancesPromise = new Promise((resolve, reject) => {
+      const mockRes = {
+        status: () => ({ json: resolve }),
+        json: reject
+      };
+      exports.getTopPerformances({ query: { period } }, mockRes);
+    });
+
+    const [kpiData, sourceData, topPerformances] = await Promise.all([
+      kpiPromise,
+      sourcesPromise,
+      performancesPromise
+    ]);
+
+    // Générer des insights automatiques
+    const insights = [];
+    
+    // Analyser les tendances KPI
+    const occupationTrend = kpiData.find(k => k.title === "Taux d'occupation");
+    if (occupationTrend && parseFloat(occupationTrend.change) > 5) {
+      insights.push({
+        type: "positive",
+        title: "Tendance positive",
+        description: `L'occupation augmente de ${occupationTrend.change} ce trimestre`,
+        icon: "TrendingUp",
+        color: "green"
+      });
+    }
+
+    // Analyser les sources
+    const onlineSource = sourceData.find(s => s.name === "En ligne");
+    if (onlineSource && onlineSource.value > 40) {
+      insights.push({
+        type: "opportunity",
+        title: "Canal performant",
+        description: `Les réservations en ligne représentent ${onlineSource.value}% du total`,
+        icon: "Users",
+        color: "blue"
+      });
+    }
+
+    // Insight saisonnalité (exemple)
+    insights.push({
+      type: "seasonal",
+      title: "Saisonnalité",
+      description: "Pic d'activité prévu en juillet-août",
+      icon: "Calendar",
+      color: "yellow"
+    });
+
+    const statistics = {
+      kpiData,
+      sourceData,
+      topPerformances,
+      insights
+    };
+
+    res.status(200).json(statistics);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || 'Erreur lors de la récupération des statistiques'
+    });
+  }
+};
+
+// Créer une nouvelle activité avec ses types
+exports.createActivite = async (req, res) => {
+  try {
+    const { name, description, types } = req.body;
+
+    // Validation des données
+    if (!name || !types || !Array.isArray(types) || types.length === 0) {
+      return res.status(400).json({
+        error: 'Le nom de l\'activité et au moins un type sont requis'
+      });
+    }
+
+    // Créer l'activité
+    const activite = await Activite.create({
+      nom: name,
+      description: description || null
+    });
+
+    // Créer les types d'activité
+    const typesData = types.map(type => ({
+      activite_id: activite.id,
+      type: type.name,
+      prix: type.estimatedPrice
+    }));
+
+    const createdTypes = await TypeActivite.bulkCreate(typesData);
+
+    // Récupérer l'activité avec ses types
+    const result = await Activite.findByPk(activite.id, {
+      include: [{
+        model: TypeActivite,
+        as: 'types'
+      }]
+    });
+
+    res.status(201).json({
+      message: 'Activité créée avec succès',
+      data: formatActivityResponse(result)
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la création de l\'activité:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors de la création de l\'activité'
+    });
+  }
+};
+
+// Récupérer toutes les activités
+exports.findAllActivite = async (req, res) => {
+  try {
+    const activites = await Activite.findAll({
+      include: [{
+        model: TypeActivite,
+        as: 'types'
+      }],
+      order: [['createdAt', 'DESC']]
+    });
+
+    const formattedActivites = activites.map(activite => formatActivityResponse(activite));
+
+    res.status(200).json({
+      message: 'Activités récupérées avec succès',
+      data: formattedActivites,
+      count: formattedActivites.length
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération des activités:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors de la récupération des activités'
+    });
+  }
+};
+
+// Récupérer une activité par ID
+exports.findOneActivite = async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    const activite = await Activite.findByPk(id, {
+      include: [{
+        model: TypeActivite,
+        as: 'types'
+      }]
+    });
+
+    if (!activite) {
+      return res.status(404).json({
+        error: 'Activité non trouvée'
+      });
+    }
+
+    res.status(200).json({
+      message: 'Activité récupérée avec succès',
+      data: formatActivityResponse(activite)
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération de l\'activité:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors de la récupération de l\'activité'
+    });
+  }
+};
+
+// Mettre à jour une activité
+exports.updateActivite = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { name, description, types } = req.body;
+
+    // Vérifier si l'activité existe
+    const activite = await Activite.findByPk(id);
+    if (!activite) {
+      return res.status(404).json({
+        error: 'Activité non trouvée'
+      });
+    }
+
+    // Mettre à jour l'activité
+    await activite.update({
+      nom: name || activite.nom,
+      description: description !== undefined ? description : activite.description
+    });
+
+    // Si des types sont fournis, les mettre à jour
+    if (types && Array.isArray(types)) {
+      // Supprimer les anciens types
+      await TypeActivite.destroy({
+        where: { activite_id: id }
+      });
+
+      // Créer les nouveaux types
+      const typesData = types.map(type => ({
+        activite_id: id,
+        type: type.name,
+        duree: type.duration || '2-3h',
+        prix: type.estimatedPrice
+      }));
+
+      await TypeActivite.bulkCreate(typesData);
+    }
+
+    // Récupérer l'activité mise à jour
+    const updatedActivite = await Activite.findByPk(id, {
+      include: [{
+        model: TypeActivite,
+        as: 'types'
+      }]
+    });
+
+    res.status(200).json({
+      message: 'Activité mise à jour avec succès',
+      data: formatActivityResponse(updatedActivite)
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la mise à jour de l\'activité:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors de la mise à jour de l\'activité'
+    });
+  }
+};
+
+// Supprimer une activité
+exports.deleteActivite = async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    // Vérifier si l'activité existe
+    const activite = await Activite.findByPk(id);
+    if (!activite) {
+      return res.status(404).json({
+        error: 'Activité non trouvée'
+      });
+    }
+
+    // Supprimer l'activité (les types seront supprimés automatiquement grâce à onDelete: CASCADE)
+    await activite.destroy();
+
+    res.status(200).json({
+      message: 'Activité supprimée avec succès'
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la suppression de l\'activité:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors de la suppression de l\'activité'
+    });
+  }
+};
+
+// Fonction utilitaire pour formater la réponse
+function formatActivityResponse(activite) {
+  return {
+    id: activite.id.toString(),
+    name: activite.nom,
+    description: activite.description,
+    types: activite.types ? activite.types.map(type => ({
+      id: type.id.toString(),
+      name: type.type,
+      estimatedPrice: parseFloat(type.prix)
+    })) : [],
+    createdAt: activite.createdAt.toISOString(),
+    updatedAt: activite.updatedAt.toISOString()
+  };
+}

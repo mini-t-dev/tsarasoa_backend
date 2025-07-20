@@ -24,7 +24,7 @@ module.exports = (sequelize, Sequelize) => {
     serialNumber: {
       type: Sequelize.STRING,
       allowNull: false,
-      unique: true,
+      // unique: true,
       validate: {
         notEmpty: true,
         len: [1, 100]

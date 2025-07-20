@@ -1,5 +1,6 @@
 const db = require('../models');
 const Chambre = db.chambres;
+const { Op } = db.Sequelize;
 const Reservation = db.reservations;
 
 // Créer une nouvelle chambre
@@ -8,6 +9,7 @@ exports.create = async (req, res) => {
     const newChambre = await Chambre.create(req.body);
     res.status(201).json(newChambre);
   } catch (error) {
+    console.log("erreur", error)
     res.status(500).json({
       message: error.message || 'Une erreur est survenue lors de la création de la chambre'
     });
@@ -22,6 +24,108 @@ exports.findAll = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       message: error.message || 'Une erreur est survenue lors de la récupération des chambres'
+    });
+  }
+};
+
+exports.findChambresLibres = async (req, res) => {
+  try {
+    const { dateDebut, dateFin } = req.body;
+
+    console.log({ test : req.query, body : req.body } )
+    
+    // Validation des paramètres
+    if (!dateDebut || !dateFin) {
+      return res.status(400).json({
+        message: 'Les paramètres dateDebut et dateFin sont requis'
+      });
+    }
+
+    // Validation du format des dates
+    const debut = new Date(dateDebut);
+    const fin = new Date(dateFin);
+    
+    if (isNaN(debut.getTime()) || isNaN(fin.getTime())) {
+      return res.status(400).json({
+        message: 'Format de date invalide. Utilisez le format YYYY-MM-DD'
+      });
+    }
+
+    if (debut >= fin) {
+      return res.status(400).json({
+        message: 'La date de début doit être antérieure à la date de fin'
+      });
+    }
+
+    // Trouver les chambres qui ont des réservations qui se chevauchent avec la période demandée
+    const chambresOccupees = await Reservation.findAll({
+      attributes: ['chambre_id'],
+      where: {
+        statut: {
+          [Op.in]: ['confirmée', 'en_attente'] // Exclure les réservations annulées
+        },
+        [Op.or]: [
+          // Réservation commence pendant la période
+          {
+            date_debut: {
+              [Op.between]: [dateDebut, dateFin]
+            }
+          },
+          // Réservation finit pendant la période
+          {
+            date_fin: {
+              [Op.between]: [dateDebut, dateFin]
+            }
+          },
+          // Réservation englobe complètement la période
+          {
+            [Op.and]: [
+              {
+                date_debut: {
+                  [Op.lte]: dateDebut
+                }
+              },
+              {
+                date_fin: {
+                  [Op.gte]: dateFin
+                }
+              }
+            ]
+          }
+        ]
+      },
+      group: ['chambre_id'],
+      raw: true
+    });
+
+    // Extraire les IDs des chambres occupées
+    const chambresOccupeesIds = chambresOccupees.map(reservation => reservation.chambre_id);
+
+    // Trouver toutes les chambres disponibles (non occupées et statut 'available')
+    const chambresLibres = await Chambre.findAll({
+      attributes: ['id', 'number', 'type', 'capacity', 'price'],
+      where: {
+        id: {
+          [Op.notIn]: chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0] // [0] pour éviter une liste vide
+        },
+        // statut: 'available' 
+      },
+      order: [['number', 'ASC']]
+    });
+
+    res.status(200).json({
+      success: true,
+      dateDebut,
+      dateFin,
+      nombreChambresLibres: chambresLibres.length,
+      chambres: chambresLibres
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la recherche des chambres libres:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Une erreur est survenue lors de la recherche des chambres libres'
     });
   }
 };

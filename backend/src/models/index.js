@@ -52,6 +52,9 @@ db.SupplyPlan = require('./supply-plan.model.js')(sequelize, Sequelize);
 db.SupplyPlanItem = require('./supply-plan-item.model.js')(sequelize, Sequelize);
 db.Tool = require('./tools.model.js')(sequelize, Sequelize);
 db.MaintenanceRecord = require('./tools-maintenantce.model.js')(sequelize, Sequelize);
+db.Activite = require('./activite.model.js')(sequelize, Sequelize);
+db.TypeActivite = require('./typeActivite.model.js')(sequelize, Sequelize);
+db.ReservationActivite = require('./reservationActivite.model.js')(sequelize, Sequelize);
 
 // Define associations
 // Utilisateurs - DemandesStock
@@ -312,5 +315,57 @@ db.Tool.hasMany(db.MaintenanceRecord, {
       as: 'tool',
       onDelete: 'CASCADE'
     });
+
+
+  // Relations Activite <-> TypeActivite
+db.Activite.hasMany(db.TypeActivite, {
+  foreignKey: 'activite_id',
+  as: 'types',
+  onDelete: 'CASCADE'
+});
+
+db.TypeActivite.belongsTo(db.Activite, {
+  foreignKey: 'activite_id',
+  as: 'activite'
+});
+
+// Relations Reservation <-> ReservationActivite
+db.reservations.hasMany(db.ReservationActivite, {
+  foreignKey: 'reservation_id',
+  as: 'activites',
+  onDelete: 'CASCADE'
+});
+
+db.ReservationActivite.belongsTo(db.reservations, {
+  foreignKey: 'reservation_id',
+  as: 'reservation'
+});
+
+// Relations TypeActivite <-> ReservationActivite
+db.TypeActivite.hasMany(db.ReservationActivite, {
+  foreignKey: 'type_activite_id',
+  as: 'reservationActivites',
+  onDelete: 'CASCADE'
+});
+
+db.ReservationActivite.belongsTo(db.TypeActivite, {
+  foreignKey: 'type_activite_id',
+  as: 'typeActivite'
+});
+
+// Relations Many-to-Many via la table pivot
+db.reservations.belongsToMany(db.TypeActivite, {
+  through: db.ReservationActivite,
+  foreignKey: 'reservation_id',
+  otherKey: 'type_activite_id',
+  as: 'typesActivites'
+});
+
+db.TypeActivite.belongsToMany(db.reservations, {
+  through: db.ReservationActivite,
+  foreignKey: 'type_activite_id',
+  otherKey: 'reservation_id',
+  as: 'reservations'
+});
 
 module.exports = db; 

@@ -81,7 +81,7 @@ module.exports = (sequelize, Sequelize) => {
     reference: {
       type: Sequelize.STRING,
       allowNull: true,
-      unique: true,
+      unique: false,
     },
     notes: {
       type: Sequelize.TEXT,

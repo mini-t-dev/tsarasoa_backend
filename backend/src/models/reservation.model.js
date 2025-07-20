@@ -37,7 +37,7 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.STRING(100)
     }
   }, {
-    timestamps: false,
+    timestamps: true,
     tableName: 'reservations'
   });
 

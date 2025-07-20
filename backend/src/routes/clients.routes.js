@@ -3,8 +3,8 @@ const router = express.Router();
 const { verifyToken, isAdmin } = require('../middlewares/auth.middleware');
 const clientsController = require('../controllers/clients.controller');
 
-// Apply authentication middleware to all routes
-router.use(verifyToken);
+// // Apply authentication middleware to all routes
+// router.use(verifyToken);
 
 // Get all clients
 router.get('/', clientsController.findAll);

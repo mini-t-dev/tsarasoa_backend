@@ -1,5 +1,7 @@
 const db = require('../models');
 const Client = db.clients;
+const Reservation = db.reservations;
+const Chambre = db.chambres;
 
 // Créer un nouveau client
 exports.create = async (req, res) => {
@@ -16,12 +18,69 @@ exports.create = async (req, res) => {
 // Get tous les clients
 exports.findAll = async (req, res) => {
   try {
-    const clients = await Client.findAll();
-    res.status(200).json(clients);
-  } catch (error) {
-    res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des clients'
+    // Récupérer tous les clients avec leurs réservations et chambres associées
+    const clients = await Client.findAll({
+      include: [
+        {
+          model: Reservation,
+          as: 'reservations', 
+          include: [
+            {
+              model: Chambre,
+              as: 'chambre', 
+              attributes: ['type', 'price']
+            }
+          ],
+          attributes: ['id', 'date_debut', 'date_fin']
+        }
+      ]
     });
+
+    // Transformer les données selon l'interface Client
+    const formattedClients = clients.map(client => {
+      const clientData = client.toJSON();
+      
+      // Construire l'historique des séjours
+      const stayHistory = clientData.reservations?.map(reservation => {
+        const checkIn = new Date(reservation.date_debut);
+        const checkOut = new Date(reservation.date_fin);
+        const timeDiff = checkOut.getTime() - checkIn.getTime();
+        const days = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)); // nombre de jours
+        const pricePerDay = parseFloat(reservation.chambre?.price || '0');
+        const total = pricePerDay * days;
+
+        return {
+          reservationId: reservation.id.toString(),
+          checkIn: reservation.date_debut,
+          checkOut: reservation.date_fin,
+          roomType: reservation.chambre?.type || '',
+          totalAmount: total,
+        };
+      }) || [];
+
+      // Calculer les statistiques
+      const totalStays = stayHistory.length;
+      const totalSpent = stayHistory.reduce((sum, stay) => sum + stay.totalAmount, 0);
+      const vipStatus = totalStays >= 5 || totalSpent >= 1000;
+
+      return {
+        id: clientData.id.toString(),
+        firstName: clientData.prenom,
+        lastName: clientData.nom,
+        email: clientData.mail,
+        phone: clientData.telephone,
+        stayHistory: stayHistory,
+        totalStays: totalStays,
+        totalSpent: totalSpent,
+        vipStatus: vipStatus,
+        createdAt: clientData.createdAt || new Date().toISOString()
+      };
+    });
+
+    res.status(200).json(formattedClients);
+  } catch (error) {
+    console.error('Erreur lors de la récupération des clients:', error);
+    res.status(500).json({ message: error.message });
   }
 };
 

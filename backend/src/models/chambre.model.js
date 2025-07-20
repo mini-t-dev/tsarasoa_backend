@@ -5,7 +5,7 @@ module.exports = (sequelize, Sequelize) => {
       primaryKey: true,
       autoIncrement: true
     },
-    nom_chambre: {
+    number: {
       type: Sequelize.STRING(100),
       allowNull: false
     },
@@ -13,11 +13,17 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.STRING(50)
     },
     statut: {
-      type: Sequelize.ENUM('disponible', 'occupée', 'maintenance'),
-      defaultValue: 'disponible'
+      type: Sequelize.ENUM('available', 'occupied', 'maintenance'),
+      defaultValue: 'available'
     },
-    prix: {
+    price: {
       type: Sequelize.DECIMAL(10, 2)
+    },
+    capacity: {
+      type: Sequelize.DECIMAL(10,2)
+    },
+    description: {
+      type: Sequelize.STRING(250),
     }
   }, {
     timestamps: false,
