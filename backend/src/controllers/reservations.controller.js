@@ -32,59 +32,67 @@ exports.create = async (req, res) => {
         message: 'Données requises manquantes (clientName, clientEmail, checkIn, checkOut, roomType)' 
       });
     }
-    
+    let client = new Client();
     // 1. Créer un client
-    const client = await Client.create({
-      nom: data.clientName.split(' ')[0] || data.clientName,
-      prenom: data.clientName.split(' ').slice(1).join(' ') || '',
-      mail: data.clientEmail,
-      telephone: data.clientPhone || ''
-    }, { transaction });
+    if (!data.clientId){
+      client = await Client.create({
+        nom: data.clientName.split(' ')[0] || data.clientName,
+        prenom: data.clientName.split(' ').slice(1).join(' ') || '',
+        mail: data.clientEmail,
+        telephone: data.clientPhone || ''
+      }, { transaction });
+    }else if(data.clientId){
+      client = await Client.findOne({
+        where : {
+          id:data.clientId
+        }
+      })
+    }
     
     // 2. Trouver une chambre disponible du type demandé
-    const chambresDisponibles = await Chambre.findAll({
-      where: {
-        type: data.roomType,
-        statut: 'available'
-      }
-    });
+    // const chambresDisponibles = await Chambre.findAll({
+    //   where: {
+    //     type: data.roomType,
+    //     statut: 'available'
+    //   }
+    // });
     
     // 3. Trouver une chambre sans réservation dans la période donnée
-    let chambreDisponible = null;
-    for (const chambre of chambresDisponibles) {
-      const conflits = await Reservation.findOne({
-        where: {
-          chambre_id: chambre.id,
-          statut: { [Op.notIn]: ['cancelled', 'checked-out'] },
-          [Op.or]: [
-            {
-              date_debut: { [Op.between]: [data.checkIn, data.checkOut] }
-            },
-            {
-              date_fin: { [Op.between]: [data.checkIn, data.checkOut] }
-            },
-            {
-              [Op.and]: [
-                { date_debut: { [Op.lte]: data.checkIn } },
-                { date_fin: { [Op.gte]: data.checkOut } }
-              ]
-            }
-          ]
-        }
-      });
+    // let chambreDisponible = null;
+    // for (const chambre of chambresDisponibles) {
+    //   const conflits = await Reservation.findOne({
+    //     where: {
+    //       chambre_id: chambre.id,
+    //       statut: { [Op.notIn]: ['cancelled', 'checked-out'] },
+    //       [Op.or]: [
+    //         {
+    //           date_debut: { [Op.between]: [data.checkIn, data.checkOut] }
+    //         },
+    //         {
+    //           date_fin: { [Op.between]: [data.checkIn, data.checkOut] }
+    //         },
+    //         {
+    //           [Op.and]: [
+    //             { date_debut: { [Op.lte]: data.checkIn } },
+    //             { date_fin: { [Op.gte]: data.checkOut } }
+    //           ]
+    //         }
+    //       ]
+    //     }
+    //   });
       
-      if (!conflits) {
-        chambreDisponible = chambre;
-        break;
-      }
-    }
+    //   if (!conflits) {
+    //     chambreDisponible = chambre;
+    //     break;
+    //   }
+    // }
     
-    if (!chambreDisponible) {
-      await transaction.rollback();
-      return res.status(400).json({ 
-        message: 'Aucune chambre disponible pour ce type et ces dates' 
-      });
-    }
+    // if (!chambreDisponible) {
+    //   await transaction.rollback();
+    //   return res.status(400).json({ 
+    //     message: 'Aucune chambre disponible pour ce type et ces dates' 
+    //   });
+    // }
     
     // 4. Générer un numéro de confirmation unique
     const confirmationNumber = generateConfirmationNumber();
@@ -92,36 +100,18 @@ exports.create = async (req, res) => {
     // 5. Créer la réservation
     const reservation = await Reservation.create({
       client_id: client.id,
-      client_name: data.clientName,
-      client_email: data.clientEmail,
-      client_phone: data.clientPhone || '',
-      chambre_id: chambreDisponible.id,
-      room_type: data.roomType,
-      room_number: data.roomNumber || chambreDisponible.numero,
+      chambre_id: data.chambreId,
       date_debut: data.checkIn,
       date_fin: data.checkOut,
-      number_of_guests: data.numberOfGuests || 1,
-      total_amount: data.totalAmount || 0,
+      // total_amount: data.totalAmount || 0,
       statut: 'en_attente',
-      special_requests: data.specialRequests || null,
+      // special_requests: data.specialRequests || null,
       created_at: new Date(),
       updated_at: new Date()
     }, { transaction });
     
     
     // 7. Traiter les activités sélectionnées
-    // if (data.activities && data.activities.length > 0) {
-    //   const reservationActivites = data.activities.map(activity => ({
-    //     reservation_id: reservation.id,
-    //     activity_id: activity.id,
-    //     scheduled_date: activity.scheduledDate,
-    //     quantity: activity.quantity || 1,
-    //     unit_price: activity.price || 0,
-    //     total_price: activity.totalPrice || 0
-    //   }));
-      
-    //   await ReservationActivite.bulkCreate(reservationActivites, { transaction });
-    // }
     
     if (data.activities && data.activities.length > 0) {
       const reservationActivites = [];
@@ -263,9 +253,10 @@ exports.findAll = async (req, res) => {
 
       return {
         id: r.id.toString(),
+        chambreId: r.chambre_id.toString(),
         confirmationNumber: `RES-${r.id.toString().padStart(6, '0')}`,
         clientId: r.client_id.toString(),
-        clientName: `${r.client.nom} ${r.client.prenom}`,
+        clientName: `${r.client.nom} ${r.client.prenom} test`,
         clientEmail: r.client.mail,
         clientPhone: r.client.telephone,
         checkIn: r.date_debut,
@@ -1023,7 +1014,7 @@ exports.getKPIs = async (req, res) => {
         title: "Taux d'annulation",
         value: `${cancellationRate.toFixed(1)}%`,
         change: `${cancellationChange >= 0 ? '+' : ''}${cancellationChange.toFixed(1)}%`,
-        trend: cancellationChange <= 0 ? "up" : "down", // Inversé car moins d'annulations = mieux
+        trend: cancellationChange <= 0 ? "up" : "down", 
         icon: "TrendingDown"
       }
     ];

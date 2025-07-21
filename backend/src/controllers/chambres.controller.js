@@ -30,9 +30,9 @@ exports.findAll = async (req, res) => {
 
 exports.findChambresLibres = async (req, res) => {
   try {
-    const { dateDebut, dateFin } = req.body;
+    const { dateDebut, dateFin, reservationId } = req.body;
 
-    console.log({ test : req.query, body : req.body } )
+    console.log({ test: req.query, body: req.body });
     
     // Validation des paramètres
     if (!dateDebut || !dateFin) {
@@ -57,43 +57,53 @@ exports.findChambresLibres = async (req, res) => {
       });
     }
 
+    // Construire la condition WHERE pour exclure la réservation en cours de modification
+    const whereCondition = {
+      statut: {
+        [Op.in]: ['confirmée', 'en_attente'] // Exclure les réservations annulées
+      },
+      [Op.or]: [
+        // Réservation commence pendant la période
+        {
+          date_debut: {
+            [Op.between]: [dateDebut, dateFin]
+          }
+        },
+        // Réservation finit pendant la période
+        {
+          date_fin: {
+            [Op.between]: [dateDebut, dateFin]
+          }
+        },
+        // Réservation englobe complètement la période
+        {
+          [Op.and]: [
+            {
+              date_debut: {
+                [Op.lte]: dateDebut
+              }
+            },
+            {
+              date_fin: {
+                [Op.gte]: dateFin
+              }
+            }
+          ]
+        }
+      ]
+    };
+
+    // Si on modifie une réservation existante, l'exclure de la recherche
+    if (reservationId) {
+      whereCondition.id = {
+        [Op.ne]: reservationId
+      };
+    }
+
     // Trouver les chambres qui ont des réservations qui se chevauchent avec la période demandée
     const chambresOccupees = await Reservation.findAll({
       attributes: ['chambre_id'],
-      where: {
-        statut: {
-          [Op.in]: ['confirmée', 'en_attente'] // Exclure les réservations annulées
-        },
-        [Op.or]: [
-          // Réservation commence pendant la période
-          {
-            date_debut: {
-              [Op.between]: [dateDebut, dateFin]
-            }
-          },
-          // Réservation finit pendant la période
-          {
-            date_fin: {
-              [Op.between]: [dateDebut, dateFin]
-            }
-          },
-          // Réservation englobe complètement la période
-          {
-            [Op.and]: [
-              {
-                date_debut: {
-                  [Op.lte]: dateDebut
-                }
-              },
-              {
-                date_fin: {
-                  [Op.gte]: dateFin
-                }
-              }
-            ]
-          }
-        ]
-      },
+      where: whereCondition,
       group: ['chambre_id'],
       raw: true
     });
@@ -117,6 +127,7 @@ exports.findChambresLibres = async (req, res) => {
       success: true,
       dateDebut,
       dateFin,
+      reservationId: reservationId || null, // Pour debug
       nombreChambresLibres: chambresLibres.length,
       chambres: chambresLibres
     });
