@@ -62,5 +62,8 @@ router.get('/historique', chantierController.getChantierHistory);
 
 // Vue d'ensemble
 router.get('/mouvementsrecents', chantierController.getRecentMaterialMovements);
+// alertes
+router.get('/alerts', chantierController.getAlerts)
+router.get('/alertscritique', chantierController.getCriticalAlerts)
 
 module.exports = router; 

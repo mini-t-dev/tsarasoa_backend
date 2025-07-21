@@ -1,4 +1,5 @@
 const db = require('../models');
+const { Op, Sequelize } = require('sequelize');
 const ProjetChantier = db.projetsChantier;
 const ProjectMaterial = db.projectMaterial;
 const Material = db.materiaux;
@@ -1737,5 +1738,108 @@ exports.getRecentMaterialMovements = async (req, res) => {
   } catch (error) {
     console.error('Erreur:', error);
     res.status(500).json({ error: 'Erreur serveur' });
+  }
+};
+
+// Alerte Vue d'ensemble
+exports.getAlerts = async (req, res) => {
+  try {
+    const { limit } = req.query;
+
+    // Validation du paramètre limit
+    const parsedLimit = limit ? parseInt(limit) : undefined;
+    if (limit && isNaN(parsedLimit)) {
+      return res.status(400).json({ message: 'Le paramètre limit doit être un nombre' });
+    }
+
+    // 1. Alertes de stock bas
+    const lowStockMaterials = await Material.findAll({
+      where: {
+        currentStock: {
+          [Op.lte]: Sequelize.col('minimumThreshold')
+        }
+      },
+      limit: parsedLimit
+    });
+
+    // 2. Alertes de maintenance
+    const upcomingMaintenance = await MaintenanceRecord.findAll({
+      where: {
+        performedDate: {
+          [Op.between]: [new Date(), new Date(new Date().setDate(new Date().getDate() + 7))]
+        }
+      },
+      include: [{
+        model: Tool,
+        as: 'tool'
+      }],
+      limit: parsedLimit
+    });
+
+    // 3. Alertes de projet
+    const overdueProjects = await ProjetChantier.findAll({
+      where: {
+        endDate: { [Op.lt]: new Date() },
+        status: 'in_progress'
+      },
+      limit: parsedLimit
+    });
+
+    const alerts = [
+      ...lowStockMaterials.map(material => ({
+        id: `stock-${material.id}`,
+        type: 'stock',
+        message: `Stock faible: ${material.name} (${material.currentStock}/${material.minimumThreshold} ${material.unit})`,
+        priority: material.currentStock === 0 ? 'high' : 'medium',
+        materialId: material.id,
+        actionRequired: true
+      })),
+      ...upcomingMaintenance.map(record => ({
+        id: `maint-${record.id}`,
+        type: 'maintenance',
+        message: `Maintenance prévue pour ${record.tool.name}`,
+        priority: 'medium',
+        toolId: record.toolId,
+        date: record.performedDate.toISOString()
+      })),
+      ...overdueProjects.map(project => ({
+        id: `proj-${project.id}`,
+        type: 'project',
+        message: `Projet en retard: ${project.name}`,
+        priority: 'high',
+        project: project.name,
+        projectId: project.id
+      }))
+    ];
+
+    res.json(alerts);
+  } catch (error) {
+    console.error('Error fetching alerts:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+exports.getCriticalAlerts = async (req, res) => {
+  try {
+    const alerts = await Material.findAll({
+      where: {
+        currentStock: 0,
+        status: 'out_of_stock'
+      }
+    }).then(materials => 
+      materials.map(material => ({
+        id: `critical-${material.id}`,
+        type: 'stock',
+        message: `RUPTURE DE STOCK: ${material.name}`,
+        priority: 'high',
+        materialId: material.id,
+        actionRequired: true
+      }))
+    );
+
+    res.json(alerts);
+  } catch (error) {
+    console.error('Error fetching critical alerts:', error);
+    res.status(500).json({ message: 'Internal server error' });
   }
 };
