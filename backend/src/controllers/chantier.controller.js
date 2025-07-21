@@ -1843,3 +1843,20 @@ exports.getCriticalAlerts = async (req, res) => {
     res.status(500).json({ message: 'Internal server error' });
   }
 };
+
+exports.getAllBudget = async (req, res) => {
+  try {
+    const result = await ProjetChantier.findAll({
+      attributes: [
+        [require('sequelize').fn('SUM', require('sequelize').col('budget')), 'totalBudget']
+      ]
+    });
+
+    const totalBudget = result[0].dataValues.totalBudget || 0;
+
+    res.json({ totalBudget });
+  } catch (error) {
+    console.error('Erreur lors du calcul du budget total:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+};

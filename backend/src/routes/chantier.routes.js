@@ -66,4 +66,7 @@ router.get('/mouvementsrecents', chantierController.getRecentMaterialMovements);
 router.get('/alerts', chantierController.getAlerts)
 router.get('/alertscritique', chantierController.getCriticalAlerts)
 
+// total budget 
+router.get('/budgets/total', chantierController.getAllBudget)
+
 module.exports = router; 
