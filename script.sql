@@ -253,7 +253,6 @@ CREATE TABLE transactions (
     type ENUM('entree', 'sortie') NOT NULL,
     montant DECIMAL(10,2) NOT NULL,
     date_transaction DATETIME NOT NULL,
-    mode_paiement ENUM('especes', 'cheque', 'virement', 'carte') NOT NULL,
     reference VARCHAR(255),
     description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

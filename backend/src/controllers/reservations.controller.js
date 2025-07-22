@@ -1,4 +1,4 @@
-const db = require('../models');
+const db = require("../models");
 const Reservation = db.reservations;
 const Chambre = db.chambres;
 const Client = db.clients;
@@ -424,7 +424,7 @@ exports.findAll = async (req, res) => {
           ]
         }
       ],
-      order: [['date_debut', 'DESC']]
+      order: [["date_debut", "DESC"]],
     });
 
     const formatted = reservations.map(r => {
@@ -722,33 +722,37 @@ function mapStatut(statut) {
 // Get une réservation par son ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const reservation = await Reservation.findByPk(id, {
       include: [
         {
           model: Client,
-          attributes: ['nom', 'prenom', 'email', 'telephone']
+          attributes: ["nom", "prenom", "email", "telephone"],
         },
         {
           model: Chambre,
-          attributes: ['nom_chambre', 'type', 'prix']
+          attributes: ["nom_chambre", "type", "prix"],
         },
         {
           model: Prestation,
-          attributes: ['type', 'description', 'prix']
-        }
-      ]
+          attributes: ["type", "description", "prix"],
+        },
+      ],
     });
-    
+
     if (!reservation) {
-      return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+      return res
+        .status(404)
+        .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
-    
+
     res.status(200).json(reservation);
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la récupération de la réservation avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la récupération de la réservation avec ID=${id}`,
     });
   }
 };
@@ -756,60 +760,62 @@ exports.findOne = async (req, res) => {
 // Get les réservations par période
 exports.findByDateRange = async (req, res) => {
   const { dateDebut, dateFin } = req.query;
-  
+
   if (!dateDebut || !dateFin) {
-    return res.status(400).json({ 
-      message: 'Les dates de début et de fin sont requises' 
+    return res.status(400).json({
+      message: "Les dates de début et de fin sont requises",
     });
   }
-  
+
   try {
     const reservations = await Reservation.findAll({
       where: {
         [Op.or]: [
           {
             date_debut: {
-              [Op.between]: [dateDebut, dateFin]
-            }
+              [Op.between]: [dateDebut, dateFin],
+            },
           },
           {
             date_fin: {
-              [Op.between]: [dateDebut, dateFin]
-            }
+              [Op.between]: [dateDebut, dateFin],
+            },
           },
           {
             [Op.and]: [
               {
                 date_debut: {
-                  [Op.lte]: dateDebut
-                }
+                  [Op.lte]: dateDebut,
+                },
               },
               {
                 date_fin: {
-                  [Op.gte]: dateFin
-                }
-              }
-            ]
-          }
-        ]
+                  [Op.gte]: dateFin,
+                },
+              },
+            ],
+          },
+        ],
       },
       include: [
         {
           model: Client,
-          attributes: ['nom', 'prenom']
+          attributes: ["nom", "prenom"],
         },
         {
           model: Chambre,
-          attributes: ['nom_chambre']
-        }
+          attributes: ["nom_chambre"],
+        },
       ],
-      order: [['date_debut', 'ASC']]
+      order: [["date_debut", "ASC"]],
     });
-    
+
     res.status(200).json(reservations);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des réservations'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la récupération des réservations",
     });
   }
 };
@@ -973,21 +979,25 @@ exports.findByDateRange = async (req, res) => {
 // Delete une réservation (set status to cancelled)
 exports.delete = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const [updated] = await Reservation.update(
-      { statut: 'annulée' },
+      { statut: "annulée" },
       { where: { id } }
     );
-    
+
     if (updated === 0) {
-      return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+      return res
+        .status(404)
+        .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
-    
-    res.status(200).json({ message: 'Réservation annulée avec succès' });
+
+    res.status(200).json({ message: "Réservation annulée avec succès" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de l'annulation de la réservation avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de l'annulation de la réservation avec ID=${id}`,
     });
   }
 };
@@ -995,25 +1005,29 @@ exports.delete = async (req, res) => {
 // Add service à une réservation
 exports.addService = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     // Check if reservation exists
     const reservation = await Reservation.findByPk(id);
-    
+
     if (!reservation) {
-      return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+      return res
+        .status(404)
+        .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
-    
+
     // Create prestation
     const newPrestation = await Prestation.create({
       reservation_id: id,
-      ...req.body
+      ...req.body,
     });
-    
+
     res.status(201).json(newPrestation);
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de l'ajout du service à la réservation avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de l'ajout du service à la réservation avec ID=${id}`,
     });
   }
 }; 
