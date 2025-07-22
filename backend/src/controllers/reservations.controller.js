@@ -175,6 +175,212 @@ exports.create = async (req, res) => {
   }
 };
 
+exports.update = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  
+  try {
+    const reservationId = req.params.id;
+    const data = req.body;
+
+    console.log("Données de modification reçues:", data);
+    
+    // Vérifier si la réservation existe
+    const existingReservation = await Reservation.findByPk(reservationId, {
+      include: [
+        {
+          model: ReservationActivite,
+          as: 'activites'
+        }
+      ],
+      transaction
+    });
+
+    if (!existingReservation) {
+      await transaction.rollback();
+      return res.status(404).json({ 
+        message: 'Réservation non trouvée' 
+      });
+    }
+
+    // Validation des données requises
+    if (!data.clientName || !data.clientEmail || !data.checkIn || !data.checkOut) {
+      await transaction.rollback();
+      return res.status(400).json({ 
+        message: 'Données requises manquantes (clientName, clientEmail, checkIn, checkOut)' 
+      });
+    }
+
+    let client;
+    
+    // 1. Gérer le client (nouveau ou existant)
+    if (data.clientId) {
+    //   // Créer un nouveau client
+    //   client = await Client.create({
+    //     nom: data.clientName.split(' ')[0] || data.clientName,
+    //     prenom: data.clientName.split(' ').slice(1).join(' ') || '',
+    //     mail: data.clientEmail,
+    //     telephone: data.clientPhone || ''
+    //   }, { transaction });
+    // } else {
+      // Récupérer le client existant
+      client = await Client.findOne({
+        where: {
+          id: data.clientId
+        },
+        transaction
+      });
+
+      if (!client) {
+        await transaction.rollback();
+        return res.status(404).json({ 
+          message: 'Client non trouvé' 
+        });
+      }
+
+      // Mettre à jour les informations du client si nécessaire
+      // (optionnel: vous pouvez décider si vous voulez permettre la modification des infos client)
+      if (data.clientName !== `${client.nom} ${client.prenom}` || 
+          data.clientEmail !== client.mail || 
+          data.clientPhone !== client.telephone) {
+        
+        await client.update({
+          nom: data.clientName.split(' ')[0] || data.clientName,
+          prenom: data.clientName.split(' ').slice(1).join(' ') || '',
+          mail: data.clientEmail,
+          telephone: data.clientPhone || ''
+        }, { transaction });
+      }
+    }
+
+    // 2. Vérifier la disponibilité de la chambre pour les nouvelles dates
+    // (seulement si les dates ou la chambre ont changé)
+    const datesChanged = existingReservation.date_debut !== data.checkIn || 
+                        existingReservation.date_fin !== data.checkOut;
+    const chambreChanged = existingReservation.chambre_id !== data.chambreId;
+
+    if (datesChanged || chambreChanged) {
+      const conflits = await Reservation.findOne({
+        where: {
+          chambre_id: data.chambreId,
+          id: { [Op.ne]: reservationId }, // Exclure la réservation actuelle
+          statut: { [Op.notIn]: ['cancelled', 'checked-out'] },
+          [Op.or]: [
+            {
+              date_debut: { [Op.between]: [data.checkIn, data.checkOut] }
+            },
+            {
+              date_fin: { [Op.between]: [data.checkIn, data.checkOut] }
+            },
+            {
+              [Op.and]: [
+                { date_debut: { [Op.lte]: data.checkIn } },
+                { date_fin: { [Op.gte]: data.checkOut } }
+              ]
+            }
+          ]
+        },
+        transaction
+      });
+
+      if (conflits) {
+        await transaction.rollback();
+        return res.status(400).json({ 
+          message: 'La chambre n\'est pas disponible pour ces dates' 
+        });
+      }
+    }
+
+    // 3. Mettre à jour la réservation
+    await existingReservation.update({
+      client_id: client.id,
+      chambre_id: data.chambreId,
+      date_debut: data.checkIn,
+      date_fin: data.checkOut,
+      // statut: data.status || existingReservation.statut,
+      updated_at: new Date()
+    }, { transaction });
+
+    // 4. Supprimer les anciennes activités
+    await ReservationActivite.destroy({
+      where: {
+        reservation_id: reservationId
+      },
+      transaction
+    });
+
+    // 5. Ajouter les nouvelles activités
+    if (data.activities && data.activities.length > 0) {
+      const reservationActivites = [];
+      
+      console.log("Traitement des activités de modification");
+
+      for (const activityTypeKey of data.activities) {
+        // Vérifier que le type d'activité existe
+        const typeActivite = await TypeActivite.findOne({
+          where: {
+            id: activityTypeKey.typeActiviteId,
+          },
+          transaction
+        });
+
+        console.log("Type d'activité trouvé:", activityTypeKey.typeActiviteId);
+        
+        if (typeActivite) {
+          console.log("Ajout de l'activité:", typeActivite);
+          reservationActivites.push({
+            reservation_id: reservationId,
+            type_activite_id: activityTypeKey.typeActiviteId
+          });
+        }
+      }
+      
+      // Créer les nouvelles associations réservation-activités
+      if (reservationActivites.length > 0) {
+        await ReservationActivite.bulkCreate(reservationActivites, { transaction });
+      }
+    }
+
+    // Commit de la transaction
+    await transaction.commit();
+    
+    // Récupérer la réservation mise à jour avec les relations
+    const reservationComplete = await Reservation.findByPk(reservationId, {
+      include: [
+        {
+          model: Client,
+          as: 'client'
+        },
+        {
+          model: Chambre,
+          as: 'chambre'
+        },
+        {
+          model: ReservationActivite,
+          as: 'activites',
+          include: [
+            {
+              model: TypeActivite,
+              as: 'typeActivite'
+            }
+          ]
+        }
+      ]
+    });
+
+    res.status(200).json({ 
+      message: 'Réservation modifiée avec succès',
+      reservation: reservationComplete
+    });
+    
+  } catch (error) {
+    await transaction.rollback();
+    console.error("Erreur lors de la modification de la réservation:", error);
+    res.status(500).json({ 
+      message: error.message || 'Erreur lors de la modification de la réservation' 
+    });
+  }
+};
+
 // Fonction utilitaire pour mapper le statut
 function mapStatutForDashboard(statut) {
   const statusMap = {
@@ -253,7 +459,7 @@ exports.findAll = async (req, res) => {
 
       return {
         id: r.id.toString(),
-        chambreId: r.chambre_id.toString(),
+        chambreId: parseInt(r.chambre_id.toString()),
         confirmationNumber: `RES-${r.id.toString().padStart(6, '0')}`,
         clientId: r.client_id.toString(),
         clientName: `${r.client.nom} ${r.client.prenom} test`,
@@ -608,161 +814,161 @@ exports.findByDateRange = async (req, res) => {
   }
 };
 
-// Update une réservation
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const data = req.body;
+// // Update une réservation
+// exports.update = async (req, res) => {
+//   try {
+//     const { id } = req.params;
+//     const data = req.body;
 
-    // 1. Vérifier que la réservation existe
-    const reservation = await Reservation.findByPk(id, {
-      include: [
-        {
-          model: Client,
-          as: 'client'
-        },
-        {
-          model: Chambre,
-          as: 'chambre'
-        }
-      ]
-    });
+//     // 1. Vérifier que la réservation existe
+//     const reservation = await Reservation.findByPk(id, {
+//       include: [
+//         {
+//           model: Client,
+//           as: 'client'
+//         },
+//         {
+//           model: Chambre,
+//           as: 'chambre'
+//         }
+//       ]
+//     });
 
-    if (!reservation) {
-      return res.status(404).json({ message: 'Réservation non trouvée' });
-    }
+//     if (!reservation) {
+//       return res.status(404).json({ message: 'Réservation non trouvée' });
+//     }
 
-    // 2. Mettre à jour les informations du client
-    if (reservation.client) {
-      await Client.update({
-        nom: data.nom,
-        prenom: data.prenom,
-        mail: data.mail,
-        telephone: data.telephone
-      }, {
-        where: { id: reservation.client.id }
-      });
-    }
+//     // 2. Mettre à jour les informations du client
+//     if (reservation.client) {
+//       await Client.update({
+//         nom: data.nom,
+//         prenom: data.prenom,
+//         mail: data.mail,
+//         telephone: data.telephone
+//       }, {
+//         where: { id: reservation.client.id }
+//       });
+//     }
 
-    // 3. Vérifier si le type de chambre a changé
-    let nouvelleChambre = reservation.chambre;
+//     // 3. Vérifier si le type de chambre a changé
+//     let nouvelleChambre = reservation.chambre;
     
-    if (data.typeChambre !== reservation.chambre.type) {
-      // Trouver une chambre disponible du nouveau type
-      const chambresDisponibles = await Chambre.findAll({
-        where: {
-          type: data.typeChambre,
-          statut: 'available'
-        }
-      });
+//     if (data.typeChambre !== reservation.chambre.type) {
+//       // Trouver une chambre disponible du nouveau type
+//       const chambresDisponibles = await Chambre.findAll({
+//         where: {
+//           type: data.typeChambre,
+//           statut: 'available'
+//         }
+//       });
 
-      // Vérifier les conflits pour les nouvelles dates
-      let chambreDisponible = null;
+//       // Vérifier les conflits pour les nouvelles dates
+//       let chambreDisponible = null;
 
-      for (const chambre of chambresDisponibles) {
-        const conflits = await Reservation.findOne({
-          where: {
-            chambre_id: chambre.id,
-            id: { [Op.ne]: id }, // Exclure la réservation actuelle
-            statut: { [Op.ne]: 'annulée' },
-            [Op.or]: [
-              {
-                date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
-              },
-              {
-                date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
-              },
-              {
-                [Op.and]: [
-                  { date_debut: { [Op.lte]: data.dateDebut } },
-                  { date_fin: { [Op.gte]: data.dateFin } }
-                ]
-              }
-            ]
-          }
-        });
+//       for (const chambre of chambresDisponibles) {
+//         const conflits = await Reservation.findOne({
+//           where: {
+//             chambre_id: chambre.id,
+//             id: { [Op.ne]: id }, // Exclure la réservation actuelle
+//             statut: { [Op.ne]: 'annulée' },
+//             [Op.or]: [
+//               {
+//                 date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
+//               },
+//               {
+//                 date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
+//               },
+//               {
+//                 [Op.and]: [
+//                   { date_debut: { [Op.lte]: data.dateDebut } },
+//                   { date_fin: { [Op.gte]: data.dateFin } }
+//                 ]
+//               }
+//             ]
+//           }
+//         });
 
-        if (!conflits) {
-          chambreDisponible = chambre;
-          break;
-        }
-      }
+//         if (!conflits) {
+//           chambreDisponible = chambre;
+//           break;
+//         }
+//       }
 
-      if (!chambreDisponible) {
-        return res.status(400).json({ 
-          message: 'Aucune chambre disponible pour ce nouveau type et ces dates' 
-        });
-      }
+//       if (!chambreDisponible) {
+//         return res.status(400).json({ 
+//           message: 'Aucune chambre disponible pour ce nouveau type et ces dates' 
+//         });
+//       }
 
-      nouvelleChambre = chambreDisponible;
-    } else {
-      // Même type de chambre, vérifier les conflits de dates
-      const conflits = await Reservation.findOne({
-        where: {
-          chambre_id: reservation.chambre.id,
-          id: { [Op.ne]: id }, // Exclure la réservation actuelle
-          statut: { [Op.ne]: 'annulée' },
-          [Op.or]: [
-            {
-              date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
-            },
-            {
-              date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
-            },
-            {
-              [Op.and]: [
-                { date_debut: { [Op.lte]: data.dateDebut } },
-                { date_fin: { [Op.gte]: data.dateFin } }
-              ]
-            }
-          ]
-        }
-      });
+//       nouvelleChambre = chambreDisponible;
+//     } else {
+//       // Même type de chambre, vérifier les conflits de dates
+//       const conflits = await Reservation.findOne({
+//         where: {
+//           chambre_id: reservation.chambre.id,
+//           id: { [Op.ne]: id }, // Exclure la réservation actuelle
+//           statut: { [Op.ne]: 'annulée' },
+//           [Op.or]: [
+//             {
+//               date_debut: { [Op.between]: [data.dateDebut, data.dateFin] }
+//             },
+//             {
+//               date_fin: { [Op.between]: [data.dateDebut, data.dateFin] }
+//             },
+//             {
+//               [Op.and]: [
+//                 { date_debut: { [Op.lte]: data.dateDebut } },
+//                 { date_fin: { [Op.gte]: data.dateFin } }
+//               ]
+//             }
+//           ]
+//         }
+//       });
 
-      if (conflits) {
-        return res.status(400).json({ 
-          message: 'Conflit de dates avec une autre réservation pour cette chambre' 
-        });
-      }
-    }
+//       if (conflits) {
+//         return res.status(400).json({ 
+//           message: 'Conflit de dates avec une autre réservation pour cette chambre' 
+//         });
+//       }
+//     }
 
-    // 4. Mettre à jour la réservation
-    await Reservation.update({
-      chambre_id: nouvelleChambre.id,
-      date_debut: data.dateDebut,
-      date_fin: data.dateFin,
-      // Optionnel: mettre à jour le statut ou autres champs
-      // statut: data.statut || reservation.statut
-    }, {
-      where: { id: id }
-    });
+//     // 4. Mettre à jour la réservation
+//     await Reservation.update({
+//       chambre_id: nouvelleChambre.id,
+//       date_debut: data.dateDebut,
+//       date_fin: data.dateFin,
+//       // Optionnel: mettre à jour le statut ou autres champs
+//       // statut: data.statut || reservation.statut
+//     }, {
+//       where: { id: id }
+//     });
 
-    // 5. Récupérer la réservation mise à jour avec les relations
-    const reservationUpdated = await Reservation.findByPk(id, {
-      include: [
-        {
-          model: Client,
-          as: 'client'
-        },
-        {
-          model: Chambre,
-          as: 'chambre'
-        }
-      ]
-    });
+//     // 5. Récupérer la réservation mise à jour avec les relations
+//     const reservationUpdated = await Reservation.findByPk(id, {
+//       include: [
+//         {
+//           model: Client,
+//           as: 'client'
+//         },
+//         {
+//           model: Chambre,
+//           as: 'chambre'
+//         }
+//       ]
+//     });
 
-    res.status(200).json({ 
-      message: 'Réservation mise à jour avec succès',
-      reservation: reservationUpdated 
-    });
+//     res.status(200).json({ 
+//       message: 'Réservation mise à jour avec succès',
+//       reservation: reservationUpdated 
+//     });
 
-  } catch (error) {
-    console.error('Erreur lors de la mise à jour:', error);
-    res.status(500).json({ 
-      message: error.message || 'Erreur lors de la mise à jour de la réservation' 
-    });
-  }
-};
+//   } catch (error) {
+//     console.error('Erreur lors de la mise à jour:', error);
+//     res.status(500).json({ 
+//       message: error.message || 'Erreur lors de la mise à jour de la réservation' 
+//     });
+//   }
+// };
 
 // Delete une réservation (set status to cancelled)
 exports.delete = async (req, res) => {
