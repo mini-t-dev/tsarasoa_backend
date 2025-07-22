@@ -1,10 +1,10 @@
-const db = require('../models');
-console.log('DB Models:', Object.keys(db));  // Log pour voir les modèles disponibles
+const db = require("../models");
+console.log("DB Models:", Object.keys(db)); // Log pour voir les modèles disponibles
 
 const Facture = db.factures;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
-
+// const MaterialMovement = db.materiauMouvemant;
 // Créer une nouvelle facture
 exports.createFacture = async (req, res) => {
   try {
@@ -12,57 +12,57 @@ exports.createFacture = async (req, res) => {
     // Create corresponding transaction
     await Transaction.create({
       facture_id: facture.id,
-      type: 'entree',
+      type: "entree",
       montant: facture.montant_ttc,
       description: `Facture #${facture.numero}`,
       date_transaction: facture.date_emission,
-      mode_paiement: 'virement',
-      reference: facture.numero
+      reference: facture.numero,
     });
     res.status(201).json(facture);
   } catch (error) {
-    console.error('Erreur de création:', error);
+    console.error("Erreur de création:", error);
     res.status(400).json({ message: error.message });
   }
 };
-
 // Get toutes les factures
 exports.getAllFactures = async (req, res) => {
   try {
     const factures = await Facture.findAll({
-      include: [{
-        model: db.clients,
-        as: 'client'
-      }]
+      include: [
+        {
+          model: db.clients,
+          as: "client",
+        },
+      ],
     });
     res.json(factures);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
-
 exports.getFactureById = async (req, res) => {
   try {
     const facture = await Facture.findByPk(req.params.id, {
-      include: [{
-        model: db.clients,
-        as: 'client'
-      }]
+      include: [
+        {
+          model: db.clients,
+          as: "client",
+        },
+      ],
     });
     if (!facture) {
-      return res.status(404).json({ message: 'Facture non trouvée' });
+      return res.status(404).json({ message: "Facture non trouvée" });
     }
     res.json(facture);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
-
 exports.updateFacture = async (req, res) => {
   try {
     const facture = await Facture.findByPk(req.params.id);
     if (!facture) {
-      return res.status(404).json({ message: 'Facture non trouvée' });
+      return res.status(404).json({ message: "Facture non trouvée" });
     }
     await facture.update(req.body);
     res.json(facture);
@@ -70,53 +70,60 @@ exports.updateFacture = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 };
-
 // Transaction Controllers
 exports.createTransaction = async (req, res) => {
   try {
-    console.log('Creating transaction with data:', req.body);
-    const transaction = await db.transaction.create(req.body);
-    
-    // Create accounting journal entry
-    await JournalComptable.create({
-      date: transaction.date_transaction,
-      numero_piece: `TR-${transaction.id}`,
-      compte: transaction.type === 'entree' ? '512' : '411',  // 512 pour banque, 411 pour clients
-      libelle: transaction.description,
-      debit: transaction.type === 'entree' ? transaction.montant : 0,
-      credit: transaction.type === 'sortie' ? transaction.montant : 0,
-      reference: transaction.reference,
-      commentaire: `Transaction liée à ${transaction.description}`
+    console.log("Creating transaction with data:", req.body);
+
+    const { type, montant, reference, description } = req.body;
+    const transaction = await db.transaction.create({
+      type,
+      montant,
+      reference,
+      description: description || "Aucun",
     });
-    
+
+    // Create accounting journal entry
+    // await JournalComptable.create({
+    //   date: transaction.date_transaction,
+    //   numero_piece: `TR-${transaction.id}`,
+    //   compte: transaction.type === "entree" ? "512" : "411", // 512 pour banque, 411 pour clients
+    //   libelle: transaction.description,
+    //   debit: transaction.type === "entree" ? transaction.montant : 0,
+    //   credit: transaction.type === "sortie" ? transaction.montant : 0,
+    //   reference: transaction.reference,
+    //   commentaire: `Transaction liée à ${transaction.description}`,
+    // });
+
     res.status(201).json(transaction);
   } catch (error) {
-    console.error('Erreur de création:', error);
+    console.error("Erreur de création:", error);
     res.status(400).json({ message: error.message });
   }
 };
-
+// transaction
 exports.getAllTransactions = async (req, res) => {
   try {
     const transactions = await db.transaction.findAll({
-      include: [{
-        model: db.factures,
-        as: 'facture',
-        required: false  // LEFT JOIN pour inclure les transactions sans facture
-      }]
+      include: [
+        {
+          model: db.factures,
+          as: "facture",
+          required: false,
+        },
+      ],
     });
     res.json(transactions);
   } catch (error) {
-    console.error('Erreur lors de la récupération des transactions:', error);
+    console.error("Erreur lors de la récupération des transactions:", error);
     res.status(500).json({ message: error.message });
   }
 };
-
 // Accounting Journal Controllers
 exports.getJournalComptable = async (req, res) => {
   try {
     const journal = await JournalComptable.findAll({
-      order: [['date_operation', 'ASC']]
+      order: [["date_operation", "ASC"]],
     });
     res.json(journal);
   } catch (error) {
@@ -128,28 +135,30 @@ exports.getJournalByDate = async (req, res) => {
   try {
     const journal = await JournalComptable.findAll({
       where: {
-        date_operation: req.params.date
-      }
+        date_operation: req.params.date,
+      },
     });
     res.json(journal);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
-
 // Financial Reports
 exports.getRecettes = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     const transactions = await Transaction.findAll({
       where: {
-        type: 'vente',
+        type: "vente",
         date_transaction: {
-          [db.Sequelize.Op.between]: [startDate, endDate]
-        }
-      }
+          [db.Sequelize.Op.between]: [startDate, endDate],
+        },
+      },
     });
-    const total = transactions.reduce((sum, t) => sum + parseFloat(t.montant), 0);
+    const total = transactions.reduce(
+      (sum, t) => sum + parseFloat(t.montant),
+      0
+    );
     res.json({ transactions, total });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -161,13 +170,16 @@ exports.getDepenses = async (req, res) => {
     const { startDate, endDate } = req.query;
     const transactions = await Transaction.findAll({
       where: {
-        type: 'achat',
+        type: "achat",
         date_transaction: {
-          [db.Sequelize.Op.between]: [startDate, endDate]
-        }
-      }
+          [db.Sequelize.Op.between]: [startDate, endDate],
+        },
+      },
     });
-    const total = transactions.reduce((sum, t) => sum + parseFloat(t.montant), 0);
+    const total = transactions.reduce(
+      (sum, t) => sum + parseFloat(t.montant),
+      0
+    );
     res.json({ transactions, total });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -181,18 +193,18 @@ exports.getBalance = async (req, res) => {
     const journal = await JournalComptable.findAll({
       where: {
         date_operation: {
-          [db.Sequelize.Op.lte]: date
-        }
-      }
+          [db.Sequelize.Op.lte]: date,
+        },
+      },
     });
 
     const balance = {
       recettes: journal
-        .filter(entry => entry.type_operation === 'vente')
+        .filter((entry) => entry.type_operation === "vente")
         .reduce((sum, entry) => sum + parseFloat(entry.montant), 0),
       depenses: journal
-        .filter(entry => entry.type_operation === 'achat')
-        .reduce((sum, entry) => sum + parseFloat(entry.montant), 0)
+        .filter((entry) => entry.type_operation === "achat")
+        .reduce((sum, entry) => sum + parseFloat(entry.montant), 0),
     };
 
     balance.solde = balance.recettes - balance.depenses;
@@ -201,4 +213,17 @@ exports.getBalance = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
-}; 
+};
+
+// exports.stockDuJours = async (req, res) => {
+//   try {
+//     const volaNiditraMateriel = await MaterialMovement.findAll();
+
+//     // const volaNiditraEpice = await Epice
+//   } catch (error) {
+//     console.log(error);
+//     res.status(500).json(error);
+//   }
+// };
+
+// export.getStockMovements

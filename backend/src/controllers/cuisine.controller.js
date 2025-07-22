@@ -1,4 +1,4 @@
-const db = require('../models');
+const db = require("../models");
 const Ingredient = db.ingredients;
 const MouvementStock = db.mouvementsStock;
 const DemandeStock = db.demandesStock;
@@ -16,7 +16,9 @@ exports.createIngredient = async (req, res) => {
     res.status(201).json(newIngredient);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la création de l\'ingrédient'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la création de l'ingrédient",
     });
   }
 };
@@ -28,7 +30,9 @@ exports.findAllIngredients = async (req, res) => {
     res.status(200).json(ingredients);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des ingrédients'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la récupération des ingrédients",
     });
   }
 };
@@ -40,14 +44,16 @@ exports.findLowStock = async (req, res) => {
       where: {
         [Op.and]: [
           { seuil_min: { [Op.ne]: null } },
-          db.sequelize.literal('stock_actuel < seuil_min')
-        ]
-      }
+          db.sequelize.literal("stock_actuel < seuil_min"),
+        ],
+      },
     });
     res.status(200).json(ingredients);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des ingrédients en stock bas'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la récupération des ingrédients en stock bas",
     });
   }
 };
@@ -55,18 +61,22 @@ exports.findLowStock = async (req, res) => {
 // Get un ingrédient par son ID
 exports.findIngredientById = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const ingredient = await Ingredient.findByPk(id);
-    
+
     if (!ingredient) {
-      return res.status(404).json({ message: `Ingrédient avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Ingrédient avec ID=${id} non trouvé` });
     }
-    
+
     res.status(200).json(ingredient);
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la récupération de l'ingrédient avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la récupération de l'ingrédient avec ID=${id}`,
     });
   }
 };
@@ -74,20 +84,24 @@ exports.findIngredientById = async (req, res) => {
 // Update un ingrédient
 exports.updateIngredient = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const [updated] = await Ingredient.update(req.body, {
-      where: { id }
+      where: { id },
     });
-    
+
     if (updated === 0) {
-      return res.status(404).json({ message: `Ingrédient avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Ingrédient avec ID=${id} non trouvé` });
     }
-    
-    res.status(200).json({ message: 'Ingrédient mis à jour avec succès' });
+
+    res.status(200).json({ message: "Ingrédient mis à jour avec succès" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la mise à jour de l'ingrédient avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la mise à jour de l'ingrédient avec ID=${id}`,
     });
   }
 };
@@ -95,20 +109,24 @@ exports.updateIngredient = async (req, res) => {
 // Delete un ingrédient
 exports.deleteIngredient = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const deleted = await Ingredient.destroy({
-      where: { id }
+      where: { id },
     });
-    
+
     if (deleted === 0) {
-      return res.status(404).json({ message: `Ingrédient avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Ingrédient avec ID=${id} non trouvé` });
     }
-    
-    res.status(200).json({ message: 'Ingrédient supprimé avec succès' });
+
+    res.status(200).json({ message: "Ingrédient supprimé avec succès" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la suppression de l'ingrédient avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la suppression de l'ingrédient avec ID=${id}`,
     });
   }
 };
@@ -117,16 +135,19 @@ exports.deleteIngredient = async (req, res) => {
 
 // Enregistrer un mouvement de stock (entrée ou sortie)
 exports.recordStockMovement = async (req, res) => {
-  const { ingredient_id, type, quantite, prix_unitaire, fournisseur ,motif } = req.body;
-  
+  const { ingredient_id, type, quantite, prix_unitaire, fournisseur, motif } =
+    req.body;
+
   try {
     // Check if ingredient exists
     const ingredient = await Ingredient.findByPk(ingredient_id);
-    
+
     if (!ingredient) {
-      return res.status(404).json({ message: `Ingrédient avec ID=${ingredient_id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Ingrédient avec ID=${ingredient_id} non trouvé` });
     }
-    
+
     // Create transaction
     const result = await db.sequelize.transaction(async (t) => {
       // Create stock movement
@@ -134,38 +155,45 @@ exports.recordStockMovement = async (req, res) => {
         { ingredient_id, type, quantite, prix_unitaire, motif, fournisseur },
         { transaction: t }
       );
-      
+
       // Update stock level
       let newStock = parseFloat(ingredient.stock_actuel);
-      if (type === 'entrée') {
+      if (type === "entrée") {
         newStock += parseFloat(quantite);
-      } else if (type === 'sortie') {
+      } else if (type === "sortie") {
         newStock -= parseFloat(quantite);
         if (newStock < 0) {
-          throw new Error('Stock insuffisant pour cette opération');
+          throw new Error("Stock insuffisant pour cette opération");
         }
       }
-      
+
       await Ingredient.update(
-        { stock_actuel: newStock ,fournisseur: fournisseur },
+        { stock_actuel: newStock, fournisseur: fournisseur },
         { where: { id: ingredient_id }, transaction: t }
       );
-      
+
       return movement;
     });
-    
+    let description = `Type:${type}\n\n Description :${motif}`;
+    // const transaction = await db.transaction.create({
+    //   type,
+    //   montant: parseInt(quantite) * parseFloat(prix_unitaire),
+    //   description: description || "Aucun",
+    // });
+
     res.status(201).json({
-      message: 'Mouvement de stock enregistré avec succès',
-      data: result
+      message: "Mouvement de stock enregistré avec succès",
+      data: result,
     });
   } catch (error) {
-    console.log("test",error.message)
+    console.log("test", error.message);
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de l\'enregistrement du mouvement de stock'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de l'enregistrement du mouvement de stock",
     });
   }
 };
-
 
 exports.getAllMouvementsStock = async (req, res) => {
   try {
@@ -177,23 +205,28 @@ exports.getAllMouvementsStock = async (req, res) => {
           attributes: ["nom"],
         },
       ],
-      order: [['date_mouvement', 'DESC']]
+      order: [["date_mouvement", "DESC"]],
     });
 
-    const result = mouvements.map(mouvement => ({
+    const result = mouvements.map((mouvement) => ({
       id: mouvement.id,
       ingredient_id: mouvement.ingredient_id,
       ingredient_nom: mouvement.ingredient?.nom || "",
       type: mouvement.type === "entrée" ? "entree" : "sortie",
       quantite: parseFloat(mouvement.quantite),
-      prix_unitaire: mouvement.prix_unitaire ? parseFloat(mouvement.prix_unitaire) : undefined,
+      prix_unitaire: mouvement.prix_unitaire
+        ? parseFloat(mouvement.prix_unitaire)
+        : undefined,
       motif: mouvement.motif || "",
       date_mouvement: mouvement.date_mouvement.toISOString(),
     }));
 
     res.json(result);
   } catch (error) {
-    console.error("Erreur lors de la récupération des mouvements de stock :", error);
+    console.error(
+      "Erreur lors de la récupération des mouvements de stock :",
+      error
+    );
     res.status(500).json({ message: "Erreur serveur" });
   }
 };
@@ -201,17 +234,19 @@ exports.getAllMouvementsStock = async (req, res) => {
 // Get stock movements for an ingredient
 exports.getStockMovements = async (req, res) => {
   const { ingredientId } = req.params;
-  
+
   try {
     const movements = await MouvementStock.findAll({
       where: { ingredient_id: ingredientId },
-      order: [['date_mouvement', 'DESC']]
+      order: [["date_mouvement", "DESC"]],
     });
-    
+
     res.status(200).json(movements);
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la récupération des mouvements de stock pour l'ingrédient ID=${ingredientId}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la récupération des mouvements de stock pour l'ingrédient ID=${ingredientId}`,
     });
   }
 };
@@ -227,20 +262,27 @@ exports.createStockRequest = async (req, res) => {
       quantite_demandee,
       quantite_actuelle,
       quantite_minimum,
-      priorite = 'normale',
+      priorite = "normale",
       date_besoin,
       demandeur,
       commentaire,
       fournisseur_suggere,
-      prix_estime
+      prix_estime,
     } = req.body;
 
     // Vérifications de base
-    if (!produit_id || !produit_nom || !quantite_demandee || !quantite_actuelle || 
-        !quantite_minimum || !date_besoin || !demandeur) {
+    if (
+      !produit_id ||
+      !produit_nom ||
+      !quantite_demandee ||
+      !quantite_actuelle ||
+      !quantite_minimum ||
+      !date_besoin ||
+      !demandeur
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Tous les champs obligatoires doivent être renseignés'
+        message: "Tous les champs obligatoires doivent être renseignés",
       });
     }
 
@@ -249,7 +291,7 @@ exports.createStockRequest = async (req, res) => {
     if (!ingredient) {
       return res.status(404).json({
         success: false,
-        message: 'Ingrédient non trouvé'
+        message: "Ingrédient non trouvé",
       });
     }
 
@@ -261,39 +303,38 @@ exports.createStockRequest = async (req, res) => {
       quantite_actuelle: parseFloat(quantite_actuelle),
       quantite_minimum: parseFloat(quantite_minimum),
       priorite,
-      statut: 'en_attente', // Statut par défaut
-      date_demande: new Date().toISOString().split('T')[0], // Date du jour
+      statut: "en_attente", // Statut par défaut
+      date_demande: new Date().toISOString().split("T")[0], // Date du jour
       date_besoin,
       demandeur,
       commentaire: commentaire || null,
       fournisseur_suggere: fournisseur_suggere || null,
-      prix_estime: prix_estime ? parseFloat(prix_estime) : null
+      prix_estime: prix_estime ? parseFloat(prix_estime) : null,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Demande de stock créée avec succès',
-      data: demandeStock
+      message: "Demande de stock créée avec succès",
+      data: demandeStock,
     });
-
   } catch (error) {
-    console.error('Erreur lors de la création de la demande de stock:', error);
-    
+    console.error("Erreur lors de la création de la demande de stock:", error);
+
     // Gestion des erreurs de validation Sequelize
-    if (error.name === 'SequelizeValidationError') {
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
         success: false,
-        message: 'Erreur de validation',
-        errors: error.errors.map(err => ({
+        message: "Erreur de validation",
+        errors: error.errors.map((err) => ({
           field: err.path,
-          message: err.message
-        }))
+          message: err.message,
+        })),
       });
     }
 
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur'
+      message: "Erreur interne du serveur",
     });
   }
 };
@@ -313,7 +354,10 @@ exports.getAllStockRequests = async (req, res) => {
       where,
       limit: parseInt(limit),
       offset: parseInt(offset),
-      order: [['date_demande', 'DESC'], ['priorite', 'DESC']]
+      order: [
+        ["date_demande", "DESC"],
+        ["priorite", "DESC"],
+      ],
     });
 
     res.status(200).json({
@@ -323,15 +367,14 @@ exports.getAllStockRequests = async (req, res) => {
         total: demandes.count,
         page: parseInt(page),
         limit: parseInt(limit),
-        pages: Math.ceil(demandes.count / limit)
-      }
+        pages: Math.ceil(demandes.count / limit),
+      },
     });
-
   } catch (error) {
-    console.error('Erreur lors de la récupération des demandes:', error);
+    console.error("Erreur lors de la récupération des demandes:", error);
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur'
+      message: "Erreur interne du serveur",
     });
   }
 };
@@ -343,15 +386,17 @@ exports.getUserStockRequests = async (req, res) => {
       where: { utilisateur_id: req.userId },
       include: {
         model: Ingredient,
-        attributes: ['nom', 'unite']
+        attributes: ["nom", "unite"],
       },
-      order: [['date_demande', 'DESC']]
+      order: [["date_demande", "DESC"]],
     });
-    
+
     res.status(200).json(requests);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la récupération des demandes de stock'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la récupération des demandes de stock",
     });
   }
 };
@@ -366,34 +411,33 @@ exports.approveRequest = async (req, res) => {
     if (!demandeStock) {
       return res.status(404).json({
         success: false,
-        message: 'Demande de stock non trouvée'
+        message: "Demande de stock non trouvée",
       });
     }
 
     // Vérifier que la demande est en attente
-    if (demandeStock.statut !== 'en_attente') {
+    if (demandeStock.statut !== "en_attente") {
       return res.status(400).json({
         success: false,
-        message: `Impossible d'approuver une demande avec le statut: ${demandeStock.statut}`
+        message: `Impossible d'approuver une demande avec le statut: ${demandeStock.statut}`,
       });
     }
 
     // Mettre à jour le statut vers "approuve"
     const updatedDemande = await demandeStock.update({
-      statut: 'approuve',
+      statut: "approuve",
     });
 
     res.status(200).json({
       success: true,
-      message: 'Demande de stock approuvée avec succès',
-      data: updatedDemande
+      message: "Demande de stock approuvée avec succès",
+      data: updatedDemande,
     });
-
   } catch (error) {
-    console.error('Erreur lors de l\'approbation de la demande:', error);
+    console.error("Erreur lors de l'approbation de la demande:", error);
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur'
+      message: "Erreur interne du serveur",
     });
   }
 };
@@ -408,21 +452,21 @@ exports.rejectRequest = async (req, res) => {
     if (!demandeStock) {
       return res.status(404).json({
         success: false,
-        message: 'Demande de stock non trouvée'
+        message: "Demande de stock non trouvée",
       });
     }
 
     // Vérifier que la demande peut être annulée
-    if (!['en_attente', 'approuve'].includes(demandeStock.statut)) {
+    if (!["en_attente", "approuve"].includes(demandeStock.statut)) {
       return res.status(400).json({
         success: false,
-        message: `Impossible d'annuler une demande avec le statut: ${demandeStock.statut}`
+        message: `Impossible d'annuler une demande avec le statut: ${demandeStock.statut}`,
       });
     }
 
     // Mettre à jour le statut vers "annule"
     const updatedDemande = await demandeStock.update({
-      statut: 'annule',
+      statut: "annule",
       // date_annulation: new Date().toISOString().split('T')[0],
       // motif_rejet: motif_rejet || null,
       // rejete_par: rejete_par || null
@@ -430,15 +474,14 @@ exports.rejectRequest = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Demande de stock annulée avec succès',
-      data: updatedDemande
+      message: "Demande de stock annulée avec succès",
+      data: updatedDemande,
     });
-
   } catch (error) {
-    console.error('Erreur lors de l\'annulation de la demande:', error);
+    console.error("Erreur lors de l'annulation de la demande:", error);
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur'
+      message: "Erreur interne du serveur",
     });
   }
 };
@@ -453,108 +496,116 @@ exports.orderRequest = async (req, res) => {
     if (!demandeStock) {
       return res.status(404).json({
         success: false,
-        message: 'Demande de stock non trouvée'
+        message: "Demande de stock non trouvée",
       });
     }
 
     // Vérifier que la demande est approuvée
-    if (demandeStock.statut !== 'approuve') {
+    if (demandeStock.statut !== "approuve") {
       return res.status(400).json({
         success: false,
-        message: `Impossible de commander une demande avec le statut: ${demandeStock.statut}`
+        message: `Impossible de commander une demande avec le statut: ${demandeStock.statut}`,
       });
     }
 
     // Mettre à jour le statut vers "commande"
     const updatedDemande = await demandeStock.update({
-      statut: 'commande',
+      statut: "commande",
     });
 
     res.status(200).json({
       success: true,
-      message: 'Demande de stock mise en commande avec succès',
-      data: updatedDemande
+      message: "Demande de stock mise en commande avec succès",
+      data: updatedDemande,
     });
-
   } catch (error) {
-    console.error('Erreur lors de la mise en commande:', error);
+    console.error("Erreur lors de la mise en commande:", error);
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur'
+      message: "Erreur interne du serveur",
     });
   }
 };
-
 
 // Update stock request status (approve/reject)
 exports.updateStockRequestStatus = async (req, res) => {
   const { id } = req.params;
   const { statut, commentaire } = req.body;
-  
+
   try {
     const request = await DemandeStock.findByPk(id, {
       include: {
-        model: Ingredient
-      }
+        model: Ingredient,
+      },
     });
-    
+
     if (!request) {
-      return res.status(404).json({ message: `Demande de stock avec ID=${id} non trouvée` });
+      return res
+        .status(404)
+        .json({ message: `Demande de stock avec ID=${id} non trouvée` });
     }
-    
+
     // If approving, check stock and create movement
-    if (statut === 'approuvée') {
+    if (statut === "approuvée") {
       const result = await db.sequelize.transaction(async (t) => {
         // Update request status
         await DemandeStock.update(
           { statut, commentaire: commentaire || request.commentaire },
           { where: { id }, transaction: t }
         );
-        
+
         // Create stock movement
         await MouvementStock.create(
           {
             ingredient_id: request.ingredient_id,
-            type: 'sortie',
+            type: "sortie",
             quantite: request.quantite,
-            description: `Demande #${id} approuvée`
+            description: `Demande #${id} approuvée`,
           },
           { transaction: t }
         );
-        
+
         // Update stock level
-        let newStock = parseFloat(request.ingredient.stock_actuel) - parseFloat(request.quantite);
+        let newStock =
+          parseFloat(request.ingredient.stock_actuel) -
+          parseFloat(request.quantite);
         if (newStock < 0) {
-          throw new Error('Stock insuffisant pour cette opération');
+          throw new Error("Stock insuffisant pour cette opération");
         }
-        
+
         await Ingredient.update(
           { stock_actuel: newStock },
           { where: { id: request.ingredient_id }, transaction: t }
         );
       });
-      
-      res.status(200).json({ message: 'Demande de stock approuvée avec succès' });
+
+      res
+        .status(200)
+        .json({ message: "Demande de stock approuvée avec succès" });
     } else {
       // Just update status
       await DemandeStock.update(
         { statut, commentaire: commentaire || request.commentaire },
         { where: { id } }
       );
-      
-      res.status(200).json({ message: 'Demande de stock mise à jour avec succès' });
+
+      res
+        .status(200)
+        .json({ message: "Demande de stock mise à jour avec succès" });
     }
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la mise à jour de la demande de stock ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la mise à jour de la demande de stock ID=${id}`,
     });
   }
-}; 
+};
 
 // Créer une nouvelle recette avec ses ingrédients
 exports.createRecipe = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     // Validation des données requises
     const {
@@ -569,18 +620,27 @@ exports.createRecipe = async (req, res) => {
       marge,
       ingredients,
       instructions,
-      statut = 'actif'
+      statut = "actif",
     } = req.body;
 
     // Validation des champs obligatoires
-    if (!nom || !description || !categorie || !portions || 
-        temps_preparation === undefined || temps_cuisson === undefined || 
-        !cout_total || !prix_vente || marge === undefined || 
-        !ingredients || !instructions) {
+    if (
+      !nom ||
+      !description ||
+      !categorie ||
+      !portions ||
+      temps_preparation === undefined ||
+      temps_cuisson === undefined ||
+      !cout_total ||
+      !prix_vente ||
+      marge === undefined ||
+      !ingredients ||
+      !instructions
+    ) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Tous les champs obligatoires doivent être renseignés"
+        message: "Tous les champs obligatoires doivent être renseignés",
       });
     }
 
@@ -589,7 +649,7 @@ exports.createRecipe = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Au moins un ingrédient est requis"
+        message: "Au moins un ingrédient est requis",
       });
     }
 
@@ -598,63 +658,76 @@ exports.createRecipe = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Au moins une instruction est requise"
+        message: "Au moins une instruction est requise",
       });
     }
 
     // Vérifier que tous les ingrédients existent
-    const ingredientIds = ingredients.map(ing => ing.produit_id);
+    const ingredientIds = ingredients.map((ing) => ing.produit_id);
     const existingIngredients = await Ingredient.findAll({
       where: {
-        id: ingredientIds
+        id: ingredientIds,
       },
-      attributes: ['id', 'nom', 'unite'],
-      transaction
+      attributes: ["id", "nom", "unite"],
+      transaction,
     });
 
     if (existingIngredients.length !== ingredientIds.length) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Un ou plusieurs ingrédients n'existent pas dans la base de données"
+        message:
+          "Un ou plusieurs ingrédients n'existent pas dans la base de données",
       });
     }
 
     // Créer la recette
-    const newRecipe = await Recipe.create({
-      nom,
-      description,
-      categorie,
-      portions: parseInt(portions),
-      temps_preparation: parseInt(temps_preparation),
-      temps_cuisson: parseInt(temps_cuisson),
-      cout_total: parseFloat(cout_total),
-      prix_vente: parseFloat(prix_vente),
-      marge: parseFloat(marge),
-      instructions,
-      statut,
-      date_creation: new Date()
-    }, { transaction });
+    const newRecipe = await Recipe.create(
+      {
+        nom,
+        description,
+        categorie,
+        portions: parseInt(portions),
+        temps_preparation: parseInt(temps_preparation),
+        temps_cuisson: parseInt(temps_cuisson),
+        cout_total: parseFloat(cout_total),
+        prix_vente: parseFloat(prix_vente),
+        marge: parseFloat(marge),
+        instructions,
+        statut,
+        date_creation: new Date(),
+      },
+      { transaction }
+    );
 
     // Ajouter les ingrédients à la recette
     const recipeIngredients = [];
     for (const ingredient of ingredients) {
       // Validation des données de l'ingrédient
-      if (!ingredient.produit_id || !ingredient.quantite || !ingredient.unite || ingredient.cout === undefined) {
+      if (
+        !ingredient.produit_id ||
+        !ingredient.quantite ||
+        !ingredient.unite ||
+        ingredient.cout === undefined
+      ) {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: "Données d'ingrédient incomplètes (produit_id, quantite, unite, cout requis)"
+          message:
+            "Données d'ingrédient incomplètes (produit_id, quantite, unite, cout requis)",
         });
       }
 
-      const recipeIngredient = await RecipeIngredient.create({
-        recipe_id: newRecipe.id,
-        ingredient_id: ingredient.produit_id,
-        quantite: parseFloat(ingredient.quantite),
-        unite: ingredient.unite,
-        cout: parseFloat(ingredient.cout)
-      }, { transaction });
+      const recipeIngredient = await RecipeIngredient.create(
+        {
+          recipe_id: newRecipe.id,
+          ingredient_id: ingredient.produit_id,
+          quantite: parseFloat(ingredient.quantite),
+          unite: ingredient.unite,
+          cout: parseFloat(ingredient.cout),
+        },
+        { transaction }
+      );
 
       recipeIngredients.push(recipeIngredient);
     }
@@ -663,15 +736,19 @@ exports.createRecipe = async (req, res) => {
 
     // Récupérer la recette créée avec ses ingrédients pour la réponse
     const createdRecipe = await Recipe.findByPk(newRecipe.id, {
-      include: [{
-        model: RecipeIngredient,
-        as: 'recipeIngredients',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient',
-          attributes: ['id', 'nom', 'unite']
-        }]
-      }]
+      include: [
+        {
+          model: RecipeIngredient,
+          as: "recipeIngredients",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+              attributes: ["id", "nom", "unite"],
+            },
+          ],
+        },
+      ],
     });
 
     // Formater la réponse selon l'interface Recipe
@@ -686,74 +763,76 @@ exports.createRecipe = async (req, res) => {
       cout_total: parseFloat(createdRecipe.cout_total),
       prix_vente: parseFloat(createdRecipe.prix_vente),
       marge: parseFloat(createdRecipe.marge),
-      ingredients: createdRecipe.recipeIngredients.map(ri => ({
+      ingredients: createdRecipe.recipeIngredients.map((ri) => ({
         produit_id: ri.ingredient_id,
         produit_nom: ri.ingredient.nom,
         quantite: parseFloat(ri.quantite),
         unite: ri.unite,
-        cout: parseFloat(ri.cout)
+        cout: parseFloat(ri.cout),
       })),
       instructions: createdRecipe.instructions,
       statut: createdRecipe.statut,
-      date_creation: createdRecipe.date_creation.toISOString()
+      date_creation: createdRecipe.date_creation.toISOString(),
     };
 
     res.status(201).json({
       success: true,
       message: "Recette créée avec succès",
-      data: formattedRecipe
+      data: formattedRecipe,
     });
-
   } catch (error) {
     await transaction.rollback();
     console.error("Erreur lors de la création de la recette:", error);
-    
+
     // Gestion des erreurs de validation Sequelize
-    if (error.name === 'SequelizeValidationError') {
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
         success: false,
         message: "Erreur de validation",
-        errors: error.errors.map(err => ({
+        errors: error.errors.map((err) => ({
           field: err.path,
-          message: err.message
-        }))
+          message: err.message,
+        })),
       });
     }
 
     // Gestion des erreurs de contrainte unique
-    if (error.name === 'SequelizeUniqueConstraintError') {
+    if (error.name === "SequelizeUniqueConstraintError") {
       return res.status(409).json({
         success: false,
-        message: "Une recette avec ce nom existe déjà"
+        message: "Une recette avec ce nom existe déjà",
       });
     }
 
     res.status(500).json({
       success: false,
       message: "Erreur interne du serveur",
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
-
 
 // Récupérer toutes les recettes
 exports.getAllRecipes = async (req, res) => {
   try {
     const recipes = await Recipe.findAll({
-      include: [{
-        model: RecipeIngredient,
-        as: 'recipeIngredients',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient',
-          attributes: ['id', 'nom', 'unite']
-        }]
-      }],
-      order: [['date_creation', 'DESC']]
+      include: [
+        {
+          model: RecipeIngredient,
+          as: "recipeIngredients",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+              attributes: ["id", "nom", "unite"],
+            },
+          ],
+        },
+      ],
+      order: [["date_creation", "DESC"]],
     });
 
-    const formattedRecipes = recipes.map(recipe => ({
+    const formattedRecipes = recipes.map((recipe) => ({
       id: recipe.id,
       nom: recipe.nom,
       description: recipe.description,
@@ -764,37 +843,35 @@ exports.getAllRecipes = async (req, res) => {
       cout_total: parseFloat(recipe.cout_total),
       prix_vente: parseFloat(recipe.prix_vente),
       marge: parseFloat(recipe.marge),
-      ingredients: recipe.recipeIngredients.map(ri => ({
+      ingredients: recipe.recipeIngredients.map((ri) => ({
         produit_id: ri.ingredient_id,
         produit_nom: ri.ingredient.nom,
         quantite: parseFloat(ri.quantite),
         unite: ri.unite,
-        cout: parseFloat(ri.cout)
+        cout: parseFloat(ri.cout),
       })),
       instructions: recipe.instructions,
       statut: recipe.statut,
-      date_creation: recipe.date_creation.toISOString()
+      date_creation: recipe.date_creation.toISOString(),
     }));
 
     res.status(200).json({
       success: true,
-      data: formattedRecipes
+      data: formattedRecipes,
     });
-
   } catch (error) {
     console.error("Erreur lors de la récupération des recettes:", error);
     res.status(500).json({
       success: false,
-      message: "Erreur lors de la récupération des recettes"
+      message: "Erreur lors de la récupération des recettes",
     });
   }
 };
 
-
 // Modifier une recette existante
 exports.updateRecipe = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
     const {
@@ -809,7 +886,7 @@ exports.updateRecipe = async (req, res) => {
       marge,
       ingredients,
       instructions,
-      statut
+      statut,
     } = req.body;
 
     // Vérifier que la recette existe
@@ -818,7 +895,7 @@ exports.updateRecipe = async (req, res) => {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: "Recette non trouvée"
+        message: "Recette non trouvée",
       });
     }
 
@@ -827,7 +904,7 @@ exports.updateRecipe = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Le nom de la recette ne peut pas être vide"
+        message: "Le nom de la recette ne peut pas être vide",
       });
     }
 
@@ -837,45 +914,55 @@ exports.updateRecipe = async (req, res) => {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: "Au moins un ingrédient est requis"
+          message: "Au moins un ingrédient est requis",
         });
       }
 
       // Vérifier que tous les ingrédients existent
-      const ingredientIds = ingredients.map(ing => ing.produit_id);
+      const ingredientIds = ingredients.map((ing) => ing.produit_id);
       const existingIngredients = await Ingredient.findAll({
         where: {
-          id: ingredientIds
+          id: ingredientIds,
         },
-        attributes: ['id', 'nom', 'unite'],
-        transaction
+        attributes: ["id", "nom", "unite"],
+        transaction,
       });
 
       if (existingIngredients.length !== ingredientIds.length) {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: "Un ou plusieurs ingrédients n'existent pas dans la base de données"
+          message:
+            "Un ou plusieurs ingrédients n'existent pas dans la base de données",
         });
       }
 
       // Validation des données des ingrédients
       for (const ingredient of ingredients) {
-        if (!ingredient.produit_id || !ingredient.quantite || !ingredient.unite || ingredient.cout === undefined) {
+        if (
+          !ingredient.produit_id ||
+          !ingredient.quantite ||
+          !ingredient.unite ||
+          ingredient.cout === undefined
+        ) {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: "Données d'ingrédient incomplètes (produit_id, quantite, unite, cout requis)"
+            message:
+              "Données d'ingrédient incomplètes (produit_id, quantite, unite, cout requis)",
           });
         }
       }
     }
 
-    if (instructions !== undefined && (!Array.isArray(instructions) || instructions.length === 0)) {
+    if (
+      instructions !== undefined &&
+      (!Array.isArray(instructions) || instructions.length === 0)
+    ) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: "Au moins une instruction est requise"
+        message: "Au moins une instruction est requise",
       });
     }
 
@@ -885,10 +972,14 @@ exports.updateRecipe = async (req, res) => {
     if (description !== undefined) updateData.description = description;
     if (categorie !== undefined) updateData.categorie = categorie;
     if (portions !== undefined) updateData.portions = parseInt(portions);
-    if (temps_preparation !== undefined) updateData.temps_preparation = parseInt(temps_preparation);
-    if (temps_cuisson !== undefined) updateData.temps_cuisson = parseInt(temps_cuisson);
-    if (cout_total !== undefined) updateData.cout_total = parseFloat(cout_total);
-    if (prix_vente !== undefined) updateData.prix_vente = parseFloat(prix_vente);
+    if (temps_preparation !== undefined)
+      updateData.temps_preparation = parseInt(temps_preparation);
+    if (temps_cuisson !== undefined)
+      updateData.temps_cuisson = parseInt(temps_cuisson);
+    if (cout_total !== undefined)
+      updateData.cout_total = parseFloat(cout_total);
+    if (prix_vente !== undefined)
+      updateData.prix_vente = parseFloat(prix_vente);
     if (marge !== undefined) updateData.marge = parseFloat(marge);
     if (instructions !== undefined) updateData.instructions = instructions;
     if (statut !== undefined) updateData.statut = statut;
@@ -901,18 +992,21 @@ exports.updateRecipe = async (req, res) => {
       // Supprimer tous les anciens ingrédients de la recette
       await RecipeIngredient.destroy({
         where: { recipe_id: id },
-        transaction
+        transaction,
       });
 
       // Ajouter les nouveaux ingrédients
       for (const ingredient of ingredients) {
-        await RecipeIngredient.create({
-          recipe_id: id,
-          ingredient_id: ingredient.produit_id,
-          quantite: parseFloat(ingredient.quantite),
-          unite: ingredient.unite,
-          cout: parseFloat(ingredient.cout)
-        }, { transaction });
+        await RecipeIngredient.create(
+          {
+            recipe_id: id,
+            ingredient_id: ingredient.produit_id,
+            quantite: parseFloat(ingredient.quantite),
+            unite: ingredient.unite,
+            cout: parseFloat(ingredient.cout),
+          },
+          { transaction }
+        );
       }
     }
 
@@ -920,15 +1014,19 @@ exports.updateRecipe = async (req, res) => {
 
     // Récupérer la recette mise à jour avec ses ingrédients
     const updatedRecipe = await Recipe.findByPk(id, {
-      include: [{
-        model: RecipeIngredient,
-        as: 'recipeIngredients',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient',
-          attributes: ['id', 'nom', 'unite']
-        }]
-      }]
+      include: [
+        {
+          model: RecipeIngredient,
+          as: "recipeIngredients",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+              attributes: ["id", "nom", "unite"],
+            },
+          ],
+        },
+      ],
     });
 
     // Formater la réponse
@@ -943,52 +1041,51 @@ exports.updateRecipe = async (req, res) => {
       cout_total: parseFloat(updatedRecipe.cout_total),
       prix_vente: parseFloat(updatedRecipe.prix_vente),
       marge: parseFloat(updatedRecipe.marge),
-      ingredients: updatedRecipe.recipeIngredients.map(ri => ({
+      ingredients: updatedRecipe.recipeIngredients.map((ri) => ({
         produit_id: ri.ingredient_id,
         produit_nom: ri.ingredient.nom,
         quantite: parseFloat(ri.quantite),
         unite: ri.unite,
-        cout: parseFloat(ri.cout)
+        cout: parseFloat(ri.cout),
       })),
       instructions: updatedRecipe.instructions,
       statut: updatedRecipe.statut,
-      date_creation: updatedRecipe.date_creation.toISOString()
+      date_creation: updatedRecipe.date_creation.toISOString(),
     };
 
     res.status(200).json({
       success: true,
       message: "Recette mise à jour avec succès",
-      data: formattedRecipe
+      data: formattedRecipe,
     });
-
   } catch (error) {
     await transaction.rollback();
     console.error("Erreur lors de la mise à jour de la recette:", error);
-    
+
     // Gestion des erreurs de validation Sequelize
-    if (error.name === 'SequelizeValidationError') {
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
         success: false,
         message: "Erreur de validation",
-        errors: error.errors.map(err => ({
+        errors: error.errors.map((err) => ({
           field: err.path,
-          message: err.message
-        }))
+          message: err.message,
+        })),
       });
     }
 
     // Gestion des erreurs de contrainte unique
-    if (error.name === 'SequelizeUniqueConstraintError') {
+    if (error.name === "SequelizeUniqueConstraintError") {
       return res.status(409).json({
         success: false,
-        message: "Une recette avec ce nom existe déjà"
+        message: "Une recette avec ce nom existe déjà",
       });
     }
 
     res.status(500).json({
       success: false,
       message: "Erreur interne du serveur",
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -996,28 +1093,36 @@ exports.updateRecipe = async (req, res) => {
 // Supprimer une recette
 exports.deleteRecipe = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
 
     // Vérifier que la recette existe
-    const existingRecipe = await Recipe.findByPk(id, {
-      include: [{
-        model: RecipeIngredient,
-        as: 'recipeIngredients',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient',
-          attributes: ['id', 'nom']
-        }]
-      }]
-    }, { transaction });
+    const existingRecipe = await Recipe.findByPk(
+      id,
+      {
+        include: [
+          {
+            model: RecipeIngredient,
+            as: "recipeIngredients",
+            include: [
+              {
+                model: Ingredient,
+                as: "ingredient",
+                attributes: ["id", "nom"],
+              },
+            ],
+          },
+        ],
+      },
+      { transaction }
+    );
 
     if (!existingRecipe) {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: "Recette non trouvée"
+        message: "Recette non trouvée",
       });
     }
 
@@ -1027,13 +1132,13 @@ exports.deleteRecipe = async (req, res) => {
       nom: existingRecipe.nom,
       categorie: existingRecipe.categorie,
       ingredients_count: existingRecipe.recipeIngredients.length,
-      date_creation: existingRecipe.date_creation.toISOString()
+      date_creation: existingRecipe.date_creation.toISOString(),
     };
 
     // Supprimer d'abord les associations avec les ingrédients
     await RecipeIngredient.destroy({
       where: { recipe_id: id },
-      transaction
+      transaction,
     });
 
     // Supprimer la recette
@@ -1045,26 +1150,26 @@ exports.deleteRecipe = async (req, res) => {
       success: true,
       message: "Recette supprimée avec succès",
       data: {
-        deleted_recipe: deletedRecipeInfo
-      }
+        deleted_recipe: deletedRecipeInfo,
+      },
     });
-
   } catch (error) {
     await transaction.rollback();
     console.error("Erreur lors de la suppression de la recette:", error);
-    
+
     // Gestion des erreurs de contrainte de clé étrangère
-    if (error.name === 'SequelizeForeignKeyConstraintError') {
+    if (error.name === "SequelizeForeignKeyConstraintError") {
       return res.status(409).json({
         success: false,
-        message: "Impossible de supprimer la recette car elle est référencée par d'autres données"
+        message:
+          "Impossible de supprimer la recette car elle est référencée par d'autres données",
       });
     }
 
     res.status(500).json({
       success: false,
       message: "Erreur interne du serveur",
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -1072,7 +1177,7 @@ exports.deleteRecipe = async (req, res) => {
 // Créer un nouveau plan d'approvisionnement
 exports.createSupplyPlan = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     // Validation des données d'entrée
     const { periode, type, produits, statut } = req.body;
@@ -1081,47 +1186,59 @@ exports.createSupplyPlan = async (req, res) => {
     if (!periode || !type || !produits || !Array.isArray(produits)) {
       return res.status(400).json({
         success: false,
-        message: 'Données manquantes ou invalides. Période, type et produits sont requis.'
+        message:
+          "Données manquantes ou invalides. Période, type et produits sont requis.",
       });
     }
 
-    if (!['hebdomadaire', 'mensuel'].includes(type)) {
+    if (!["hebdomadaire", "mensuel"].includes(type)) {
       return res.status(400).json({
         success: false,
-        message: 'Type invalide. Doit être "hebdomadaire" ou "mensuel".'
+        message: 'Type invalide. Doit être "hebdomadaire" ou "mensuel".',
       });
     }
 
-    if (statut && !['brouillon', 'valide', 'execute'].includes(statut)) {
+    if (statut && !["brouillon", "valide", "execute"].includes(statut)) {
       return res.status(400).json({
         success: false,
-        message: 'Statut invalide. Doit être "brouillon", "valide" ou "execute".'
+        message:
+          'Statut invalide. Doit être "brouillon", "valide" ou "execute".',
       });
     }
 
     if (produits.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Le plan doit contenir au moins un produit.'
+        message: "Le plan doit contenir au moins un produit.",
       });
     }
 
     // Validation des produits
     for (let i = 0; i < produits.length; i++) {
       const produit = produits[i];
-      
-      if (!produit.produit_id || !produit.produit_nom || !produit.quantite_prevue || 
-          !produit.frequence || !produit.fournisseur || produit.prix_estime === undefined) {
+
+      if (
+        !produit.produit_id ||
+        !produit.produit_nom ||
+        !produit.quantite_prevue ||
+        !produit.frequence ||
+        !produit.fournisseur ||
+        produit.prix_estime === undefined
+      ) {
         return res.status(400).json({
           success: false,
-          message: `Produit ${i + 1}: Tous les champs sont requis (produit_id, produit_nom, quantite_prevue, frequence, fournisseur, prix_estime).`
+          message: `Produit ${
+            i + 1
+          }: Tous les champs sont requis (produit_id, produit_nom, quantite_prevue, frequence, fournisseur, prix_estime).`,
         });
       }
 
       if (produit.quantite_prevue <= 0 || produit.prix_estime < 0) {
         return res.status(400).json({
           success: false,
-          message: `Produit ${i + 1}: La quantité doit être positive et le prix ne peut pas être négatif.`
+          message: `Produit ${
+            i + 1
+          }: La quantité doit être positive et le prix ne peut pas être négatif.`,
         });
       }
 
@@ -1130,29 +1247,34 @@ exports.createSupplyPlan = async (req, res) => {
       if (!ingredient) {
         return res.status(400).json({
           success: false,
-          message: `Produit ${i + 1}: L'ingrédient avec l'ID ${produit.produit_id} n'existe pas.`
+          message: `Produit ${i + 1}: L'ingrédient avec l'ID ${
+            produit.produit_id
+          } n'existe pas.`,
         });
       }
     }
 
     // Créer le plan principal
-    const newSupplyPlan = await SupplyPlan.create({
-      periode,
-      type,
-      statut: statut || 'brouillon',
-      date_creation: new Date(),
-      date_validation: statut === 'valide' ? new Date() : null
-    }, { transaction });
+    const newSupplyPlan = await SupplyPlan.create(
+      {
+        periode,
+        type,
+        statut: statut || "brouillon",
+        date_creation: new Date(),
+        date_validation: statut === "valide" ? new Date() : null,
+      },
+      { transaction }
+    );
 
     // Créer les éléments du plan
-    const planItems = produits.map(produit => ({
+    const planItems = produits.map((produit) => ({
       supply_plan_id: newSupplyPlan.id,
       produit_id: produit.produit_id,
       produit_nom: produit.produit_nom,
       quantite_prevue: produit.quantite_prevue,
       frequence: produit.frequence,
       fournisseur: produit.fournisseur,
-      prix_estime: produit.prix_estime
+      prix_estime: produit.prix_estime,
     }));
 
     await SupplyPlanItem.bulkCreate(planItems, { transaction });
@@ -1161,47 +1283,54 @@ exports.createSupplyPlan = async (req, res) => {
 
     // Récupérer le plan complet avec ses éléments
     const supplyPlanWithItems = await SupplyPlan.findByPk(newSupplyPlan.id, {
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
     });
 
     res.status(201).json({
       success: true,
-      message: 'Plan d\'approvisionnement créé avec succès',
-      data: supplyPlanWithItems
+      message: "Plan d'approvisionnement créé avec succès",
+      data: supplyPlanWithItems,
     });
-
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors de la création du plan d\'approvisionnement:', error);
-    
-    if (error.name === 'SequelizeValidationError') {
+    console.error(
+      "Erreur lors de la création du plan d'approvisionnement:",
+      error
+    );
+
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
         success: false,
-        message: 'Erreur de validation',
-        errors: error.errors.map(err => ({
+        message: "Erreur de validation",
+        errors: error.errors.map((err) => ({
           field: err.path,
-          message: err.message
-        }))
+          message: err.message,
+        })),
       });
     }
 
-    if (error.name === 'SequelizeForeignKeyConstraintError') {
+    if (error.name === "SequelizeForeignKeyConstraintError") {
       return res.status(400).json({
         success: false,
-        message: 'Référence invalide vers un produit inexistant'
+        message: "Référence invalide vers un produit inexistant",
       });
     }
 
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur lors de la création du plan d\'approvisionnement'
+      message:
+        "Erreur interne du serveur lors de la création du plan d'approvisionnement",
     });
   }
 };
@@ -1210,35 +1339,38 @@ exports.createSupplyPlan = async (req, res) => {
 exports.getAllSupplyPlans = async (req, res) => {
   try {
     const supplyPlans = await SupplyPlan.findAll({
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }],
-      order: [['date_creation', 'DESC']]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
+      order: [["date_creation", "DESC"]],
     });
 
     res.status(200).json({
       success: true,
-      data: supplyPlans
+      data: supplyPlans,
     });
   } catch (error) {
-    console.error('Erreur lors de la récupération des plans:', error);
+    console.error("Erreur lors de la récupération des plans:", error);
     res.status(500).json({
       success: false,
-      message: 'Erreur lors de la récupération des plans d\'approvisionnement'
+      message: "Erreur lors de la récupération des plans d'approvisionnement",
     });
   }
 };
 
-
 // Modifier un plan d'approvisionnement
 exports.updateSupplyPlan = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
     const { periode, type, produits, statut } = req.body;
@@ -1249,33 +1381,34 @@ exports.updateSupplyPlan = async (req, res) => {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: 'Plan d\'approvisionnement non trouvé'
+        message: "Plan d'approvisionnement non trouvé",
       });
     }
 
     // Vérifier si le plan peut être modifié (par exemple, pas s'il est exécuté)
-    if (existingPlan.statut === 'execute') {
+    if (existingPlan.statut === "execute") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Impossible de modifier un plan déjà exécuté'
+        message: "Impossible de modifier un plan déjà exécuté",
       });
     }
 
     // Validation des données (similaire à la création)
-    if (type && !['hebdomadaire', 'mensuel'].includes(type)) {
+    if (type && !["hebdomadaire", "mensuel"].includes(type)) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Type invalide. Doit être "hebdomadaire" ou "mensuel".'
+        message: 'Type invalide. Doit être "hebdomadaire" ou "mensuel".',
       });
     }
 
-    if (statut && !['brouillon', 'valide', 'execute'].includes(statut)) {
+    if (statut && !["brouillon", "valide", "execute"].includes(statut)) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Statut invalide. Doit être "brouillon", "valide" ou "execute".'
+        message:
+          'Statut invalide. Doit être "brouillon", "valide" ou "execute".',
       });
     }
 
@@ -1285,20 +1418,26 @@ exports.updateSupplyPlan = async (req, res) => {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: 'Le plan doit contenir au moins un produit.'
+          message: "Le plan doit contenir au moins un produit.",
         });
       }
 
       // Validation de chaque produit
       for (let i = 0; i < produits.length; i++) {
         const produit = produits[i];
-        
-        if (!produit.produit_id || !produit.produit_nom || !produit.quantite_prevue || 
-            !produit.frequence || !produit.fournisseur || produit.prix_estime === undefined) {
+
+        if (
+          !produit.produit_id ||
+          !produit.produit_nom ||
+          !produit.quantite_prevue ||
+          !produit.frequence ||
+          !produit.fournisseur ||
+          produit.prix_estime === undefined
+        ) {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: `Produit ${i + 1}: Tous les champs sont requis.`
+            message: `Produit ${i + 1}: Tous les champs sont requis.`,
           });
         }
 
@@ -1306,7 +1445,9 @@ exports.updateSupplyPlan = async (req, res) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: `Produit ${i + 1}: La quantité doit être positive et le prix ne peut pas être négatif.`
+            message: `Produit ${
+              i + 1
+            }: La quantité doit être positive et le prix ne peut pas être négatif.`,
           });
         }
 
@@ -1316,7 +1457,9 @@ exports.updateSupplyPlan = async (req, res) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: `Produit ${i + 1}: L'ingrédient avec l'ID ${produit.produit_id} n'existe pas.`
+            message: `Produit ${i + 1}: L'ingrédient avec l'ID ${
+              produit.produit_id
+            } n'existe pas.`,
           });
         }
       }
@@ -1329,18 +1472,18 @@ exports.updateSupplyPlan = async (req, res) => {
     if (statut !== undefined) {
       updateData.statut = statut;
       // Si on passe le statut à "valide", mettre la date de validation
-      if (statut === 'valide' && existingPlan.statut !== 'valide') {
+      if (statut === "valide" && existingPlan.statut !== "valide") {
         updateData.date_validation = new Date();
       }
       // Si on remet en brouillon, supprimer la date de validation
-      if (statut === 'brouillon') {
+      if (statut === "brouillon") {
         updateData.date_validation = null;
       }
     }
 
     await SupplyPlan.update(updateData, {
       where: { id },
-      transaction
+      transaction,
     });
 
     // Si des produits sont fournis, remplacer tous les produits existants
@@ -1348,18 +1491,18 @@ exports.updateSupplyPlan = async (req, res) => {
       // Supprimer tous les anciens produits
       await SupplyPlanItem.destroy({
         where: { supply_plan_id: id },
-        transaction
+        transaction,
       });
 
       // Créer les nouveaux produits
-      const planItems = produits.map(produit => ({
+      const planItems = produits.map((produit) => ({
         supply_plan_id: parseInt(id),
         produit_id: produit.produit_id,
         produit_nom: produit.produit_nom,
         quantite_prevue: produit.quantite_prevue,
         frequence: produit.frequence,
         fournisseur: produit.fournisseur,
-        prix_estime: produit.prix_estime
+        prix_estime: produit.prix_estime,
       }));
 
       await SupplyPlanItem.bulkCreate(planItems, { transaction });
@@ -1369,40 +1512,43 @@ exports.updateSupplyPlan = async (req, res) => {
 
     // Récupérer le plan mis à jour
     const updatedPlan = await SupplyPlan.findByPk(id, {
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
     });
 
     res.status(200).json({
       success: true,
-      message: 'Plan d\'approvisionnement mis à jour avec succès',
-      data: updatedPlan
+      message: "Plan d'approvisionnement mis à jour avec succès",
+      data: updatedPlan,
     });
-
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors de la mise à jour du plan:', error);
-    
-    if (error.name === 'SequelizeValidationError') {
+    console.error("Erreur lors de la mise à jour du plan:", error);
+
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
         success: false,
-        message: 'Erreur de validation',
-        errors: error.errors.map(err => ({
+        message: "Erreur de validation",
+        errors: error.errors.map((err) => ({
           field: err.path,
-          message: err.message
-        }))
+          message: err.message,
+        })),
       });
     }
 
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur lors de la mise à jour du plan'
+      message: "Erreur interne du serveur lors de la mise à jour du plan",
     });
   }
 };
@@ -1410,7 +1556,7 @@ exports.updateSupplyPlan = async (req, res) => {
 // Supprimer un plan d'approvisionnement
 exports.deleteSupplyPlan = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
 
@@ -1420,16 +1566,16 @@ exports.deleteSupplyPlan = async (req, res) => {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: 'Plan d\'approvisionnement non trouvé'
+        message: "Plan d'approvisionnement non trouvé",
       });
     }
 
     // Vérifier si le plan peut être supprimé (par exemple, pas s'il est exécuté)
-    if (existingPlan.statut === 'execute') {
+    if (existingPlan.statut === "execute") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Impossible de supprimer un plan déjà exécuté'
+        message: "Impossible de supprimer un plan déjà exécuté",
       });
     }
 
@@ -1437,76 +1583,78 @@ exports.deleteSupplyPlan = async (req, res) => {
     // mais on le fait explicitement pour plus de sécurité)
     await SupplyPlanItem.destroy({
       where: { supply_plan_id: id },
-      transaction
+      transaction,
     });
 
     // Supprimer le plan principal
     await SupplyPlan.destroy({
       where: { id },
-      transaction
+      transaction,
     });
 
     await transaction.commit();
 
     res.status(200).json({
       success: true,
-      message: 'Plan d\'approvisionnement supprimé avec succès'
+      message: "Plan d'approvisionnement supprimé avec succès",
     });
-
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors de la suppression du plan:', error);
-    
+    console.error("Erreur lors de la suppression du plan:", error);
+
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur lors de la suppression du plan'
+      message: "Erreur interne du serveur lors de la suppression du plan",
     });
   }
 };
 
-
 // Valider un plan d'approvisionnement
 exports.validateSupplyPlan = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
     const { commentaire_validation } = req.body;
 
     // Vérifier que le plan existe
     const existingPlan = await SupplyPlan.findByPk(id, {
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
     });
 
     if (!existingPlan) {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: 'Plan d\'approvisionnement non trouvé'
+        message: "Plan d'approvisionnement non trouvé",
       });
     }
 
     // Vérifier que le plan peut être validé
-    if (existingPlan.statut === 'valide') {
+    if (existingPlan.statut === "valide") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Ce plan est déjà validé'
+        message: "Ce plan est déjà validé",
       });
     }
 
-    if (existingPlan.statut === 'execute') {
+    if (existingPlan.statut === "execute") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Ce plan est déjà exécuté'
+        message: "Ce plan est déjà exécuté",
       });
     }
 
@@ -1515,28 +1663,34 @@ exports.validateSupplyPlan = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Impossible de valider un plan sans produits'
+        message: "Impossible de valider un plan sans produits",
       });
     }
 
     // Effectuer des vérifications de validation métier
     const validationErrors = [];
-    
+
     // Vérifier la disponibilité des ingrédients
     for (const produit of existingPlan.produits) {
       if (!produit.ingredient) {
-        validationErrors.push(`Produit ${produit.produit_nom}: Ingrédient non trouvé`);
+        validationErrors.push(
+          `Produit ${produit.produit_nom}: Ingrédient non trouvé`
+        );
         continue;
       }
 
       // Vérifier que les quantités sont cohérentes
       if (produit.quantite_prevue <= 0) {
-        validationErrors.push(`Produit ${produit.produit_nom}: Quantité invalide`);
+        validationErrors.push(
+          `Produit ${produit.produit_nom}: Quantité invalide`
+        );
       }
 
       // Vérifier que le prix est cohérent
       if (produit.prix_estime <= 0) {
-        validationErrors.push(`Produit ${produit.produit_nom}: Prix estimé invalide`);
+        validationErrors.push(
+          `Produit ${produit.produit_nom}: Prix estimé invalide`
+        );
       }
 
       // Optionnel: Vérifier la cohérence avec les stocks actuels
@@ -1550,7 +1704,7 @@ exports.validateSupplyPlan = async (req, res) => {
     // Vérifier la cohérence des dates
     const currentDate = new Date();
     if (existingPlan.date_creation > currentDate) {
-      validationErrors.push('Date de création incohérente');
+      validationErrors.push("Date de création incohérente");
     }
 
     // Si des erreurs de validation sont trouvées, les retourner
@@ -1558,44 +1712,51 @@ exports.validateSupplyPlan = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Erreurs de validation trouvées',
-        errors: validationErrors
+        message: "Erreurs de validation trouvées",
+        errors: validationErrors,
       });
     }
 
     // Calculer le coût total estimé
     const coutTotalEstime = existingPlan.produits.reduce((total, produit) => {
-      return total + (produit.quantite_prevue * produit.prix_estime);
+      return total + produit.quantite_prevue * produit.prix_estime;
     }, 0);
 
     // Mettre à jour le plan avec le statut validé
-    await SupplyPlan.update({
-      statut: 'valide',
-      date_validation: new Date(),
-      commentaire_validation: commentaire_validation || null,
-      cout_total_estime: coutTotalEstime
-    }, {
-      where: { id },
-      transaction
-    });
+    await SupplyPlan.update(
+      {
+        statut: "valide",
+        date_validation: new Date(),
+        commentaire_validation: commentaire_validation || null,
+        cout_total_estime: coutTotalEstime,
+      },
+      {
+        where: { id },
+        transaction,
+      }
+    );
 
     await transaction.commit();
 
     // Récupérer le plan validé
     const validatedPlan = await SupplyPlan.findByPk(id, {
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
     });
 
     res.status(200).json({
       success: true,
-      message: 'Plan d\'approvisionnement validé avec succès',
+      message: "Plan d'approvisionnement validé avec succès",
       data: {
         ...validatedPlan.toJSON(),
         cout_total_estime: coutTotalEstime,
@@ -1603,18 +1764,17 @@ exports.validateSupplyPlan = async (req, res) => {
           nombre_produits: existingPlan.produits.length,
           cout_total_estime: coutTotalEstime.toFixed(2),
           date_validation: new Date().toISOString(),
-          commentaire: commentaire_validation
-        }
-      }
+          commentaire: commentaire_validation,
+        },
+      },
     });
-
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors de la validation du plan:', error);
-    
+    console.error("Erreur lors de la validation du plan:", error);
+
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur lors de la validation du plan'
+      message: "Erreur interne du serveur lors de la validation du plan",
     });
   }
 };
@@ -1622,7 +1782,7 @@ exports.validateSupplyPlan = async (req, res) => {
 // Invalider un plan d'approvisionnement (remettre en brouillon)
 exports.invalidateSupplyPlan = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const { id } = req.params;
     const { raison_invalidation } = req.body;
@@ -1633,179 +1793,187 @@ exports.invalidateSupplyPlan = async (req, res) => {
       await transaction.rollback();
       return res.status(404).json({
         success: false,
-        message: 'Plan d\'approvisionnement non trouvé'
+        message: "Plan d'approvisionnement non trouvé",
       });
     }
 
     // Vérifier que le plan peut être invalidé
-    if (existingPlan.statut === 'brouillon') {
+    if (existingPlan.statut === "brouillon") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Ce plan est déjà en brouillon'
+        message: "Ce plan est déjà en brouillon",
       });
     }
 
-    if (existingPlan.statut === 'execute') {
+    if (existingPlan.statut === "execute") {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Impossible d\'invalider un plan déjà exécuté'
+        message: "Impossible d'invalider un plan déjà exécuté",
       });
     }
 
     // Mettre à jour le plan
-    await SupplyPlan.update({
-      statut: 'brouillon',
-      date_validation: null,
-      raison_invalidation: raison_invalidation || null,
-      date_invalidation: new Date()
-    }, {
-      where: { id },
-      transaction
-    });
+    await SupplyPlan.update(
+      {
+        statut: "brouillon",
+        date_validation: null,
+        raison_invalidation: raison_invalidation || null,
+        date_invalidation: new Date(),
+      },
+      {
+        where: { id },
+        transaction,
+      }
+    );
 
     await transaction.commit();
 
     // Récupérer le plan mis à jour
     const updatedPlan = await SupplyPlan.findByPk(id, {
-      include: [{
-        model: SupplyPlanItem,
-        as: 'produits',
-        include: [{
-          model: Ingredient,
-          as: 'ingredient'
-        }]
-      }]
+      include: [
+        {
+          model: SupplyPlanItem,
+          as: "produits",
+          include: [
+            {
+              model: Ingredient,
+              as: "ingredient",
+            },
+          ],
+        },
+      ],
     });
 
     res.status(200).json({
       success: true,
-      message: 'Plan d\'approvisionnement invalidé avec succès',
-      data: updatedPlan
+      message: "Plan d'approvisionnement invalidé avec succès",
+      data: updatedPlan,
     });
-
   } catch (error) {
     await transaction.rollback();
-    console.error('Erreur lors de l\'invalidation du plan:', error);
-    
+    console.error("Erreur lors de l'invalidation du plan:", error);
+
     res.status(500).json({
       success: false,
-      message: 'Erreur interne du serveur lors de l\'invalidation du plan'
+      message: "Erreur interne du serveur lors de l'invalidation du plan",
     });
   }
-}
-
-
+};
 
 exports.getDashboardData = async (req, res) => {
-     try {
-      // 1. Nombre total de produits en stock
-      const totalProduits = await Ingredient.count({
-        where: {
-          statut: 'disponible'
-        }
-      });
+  try {
+    // 1. Nombre total de produits en stock
+    const totalProduits = await Ingredient.count({
+      where: {
+        statut: "disponible",
+      },
+    });
 
-      // 2. Nombre d'alertes stock (produits en dessous du stock minimum)
-      const alertesStock = await Ingredient.count({
-        where: {
-          stock_actuel: {
-            [Op.lt]: sequelize.col('stock_minimum')
-          },
-          statut: 'disponible'
-        }
-      });
-
-      // 3. Valeur totale du stock
-      const valeursStock = await Ingredient.findAll({
-        attributes: [
-          [sequelize.literal('SUM(stock_actuel * prix_unitaire)'), 'valeur_totale']
-        ],
-        where: {
-          statut: 'disponible'
-        }
-      });
-
-      // 4. Produits périssables (expiration dans les 7 prochains jours)
-      const dateLimite = new Date();
-      dateLimite.setDate(dateLimite.getDate() + 7);
-      
-      const produitsPerissables = await Ingredient.count({
-        where: {
-          date_peremption: {
-            [Op.lte]: dateLimite,
-            [Op.gte]: new Date()
-          },
-          statut: 'disponible'
-        }
-      });
-
-      // 5. Liste des alertes critiques
-      const alertesCritiques = await Ingredient.findAll({
-        where: {
-          stock_actuel: {
-            [Op.lt]: sequelize.col('stock_minimum')
-          },
-          statut: 'disponible'
+    // 2. Nombre d'alertes stock (produits en dessous du stock minimum)
+    const alertesStock = await Ingredient.count({
+      where: {
+        stock_actuel: {
+          [Op.lt]: sequelize.col("stock_minimum"),
         },
-        attributes: ['id', 'nom', 'stock_actuel', 'stock_minimum', 'unite'],
-        order: [
-          [sequelize.literal('(stock_actuel / stock_minimum)'), 'ASC']
+        statut: "disponible",
+      },
+    });
+
+    // 3. Valeur totale du stock
+    const valeursStock = await Ingredient.findAll({
+      attributes: [
+        [
+          sequelize.literal("SUM(stock_actuel * prix_unitaire)"),
+          "valeur_totale",
         ],
-        limit: 10
-      });
+      ],
+      where: {
+        statut: "disponible",
+      },
+    });
 
-      // 6. Consommation hebdomadaire (7 derniers jours)
-      const consommationHebdo = await MouvementStock.findAll({
-        attributes: [
-          [sequelize.fn('DATE', sequelize.col('date_mouvement')), 'date'],
-          [sequelize.fn('SUM', sequelize.col('quantite')), 'total_quantite']
-        ],
-        where: {
-          type: 'sortie',
-          date_mouvement: {
-            [Op.gte]: sequelize.literal('DATE_SUB(NOW(), INTERVAL 7 DAY)')
-          }
+    // 4. Produits périssables (expiration dans les 7 prochains jours)
+    const dateLimite = new Date();
+    dateLimite.setDate(dateLimite.getDate() + 7);
+
+    const produitsPerissables = await Ingredient.count({
+      where: {
+        date_peremption: {
+          [Op.lte]: dateLimite,
+          [Op.gte]: new Date(),
         },
-        group: [sequelize.fn('DATE', sequelize.col('date_mouvement'))],
-        order: [[sequelize.fn('DATE', sequelize.col('date_mouvement')), 'ASC']]
-      });
+        statut: "disponible",
+      },
+    });
 
-      // Formatage des données pour le frontend
-      const overview = {
-        stats: {
-          totalProduits,
-          alertesStock,
-          valeurStock: valeursStock[0]?.dataValues?.valeur_totale || 0,
-          produitsPerissables
+    // 5. Liste des alertes critiques
+    const alertesCritiques = await Ingredient.findAll({
+      where: {
+        stock_actuel: {
+          [Op.lt]: sequelize.col("stock_minimum"),
         },
-        alertesCritiques: alertesCritiques.map(ingredient => ({
-          id: ingredient.id,
-          nom: ingredient.nom,
-          stockActuel: ingredient.stock_actuel,
-          stockMinimum: ingredient.stock_minimum,
-          unite: ingredient.unite,
-          niveau: ingredient.stock_actuel / ingredient.stock_minimum < 0.2 ? 'critique' : 
-                 ingredient.stock_actuel / ingredient.stock_minimum < 0.5 ? 'faible' : 'attention'
-        })),
-        consommationHebdo: consommationHebdo.map(item => ({
-          date: item.dataValues.date,
-          quantite: item.dataValues.total_quantite
-        }))
-      };
+        statut: "disponible",
+      },
+      attributes: ["id", "nom", "stock_actuel", "stock_minimum", "unite"],
+      order: [[sequelize.literal("(stock_actuel / stock_minimum)"), "ASC"]],
+      limit: 10,
+    });
 
-      res.json({
-        success: true,
-        data: overview
-      });
+    // 6. Consommation hebdomadaire (7 derniers jours)
+    const consommationHebdo = await MouvementStock.findAll({
+      attributes: [
+        [sequelize.fn("DATE", sequelize.col("date_mouvement")), "date"],
+        [sequelize.fn("SUM", sequelize.col("quantite")), "total_quantite"],
+      ],
+      where: {
+        type: "sortie",
+        date_mouvement: {
+          [Op.gte]: sequelize.literal("DATE_SUB(NOW(), INTERVAL 7 DAY)"),
+        },
+      },
+      group: [sequelize.fn("DATE", sequelize.col("date_mouvement"))],
+      order: [[sequelize.fn("DATE", sequelize.col("date_mouvement")), "ASC"]],
+    });
 
-    } catch (error) {
-      console.error('Erreur lors de la récupération de l\'overview:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Erreur serveur lors de la récupération des données',
-        error: error.message
-      });
-    }
-  };
+    // Formatage des données pour le frontend
+    const overview = {
+      stats: {
+        totalProduits,
+        alertesStock,
+        valeurStock: valeursStock[0]?.dataValues?.valeur_totale || 0,
+        produitsPerissables,
+      },
+      alertesCritiques: alertesCritiques.map((ingredient) => ({
+        id: ingredient.id,
+        nom: ingredient.nom,
+        stockActuel: ingredient.stock_actuel,
+        stockMinimum: ingredient.stock_minimum,
+        unite: ingredient.unite,
+        niveau:
+          ingredient.stock_actuel / ingredient.stock_minimum < 0.2
+            ? "critique"
+            : ingredient.stock_actuel / ingredient.stock_minimum < 0.5
+            ? "faible"
+            : "attention",
+      })),
+      consommationHebdo: consommationHebdo.map((item) => ({
+        date: item.dataValues.date,
+        quantite: item.dataValues.total_quantite,
+      })),
+    };
+
+    res.json({
+      success: true,
+      data: overview,
+    });
+  } catch (error) {
+    console.error("Erreur lors de la récupération de l'overview:", error);
+    res.status(500).json({
+      success: false,
+      message: "Erreur serveur lors de la récupération des données",
+      error: error.message,
+    });
+  }
+};

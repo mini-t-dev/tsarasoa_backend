@@ -1,0 +1,560 @@
+const db = require("../models");
+console.log("DB Models:", Object.keys(db)); // Log pour voir les modèles disponibles
+const { Op } = require("sequelize");
+
+const { fn, col, literal } = require("sequelize");
+
+const Chambre = db.chambres;
+
+const Transaction = db.transaction;
+const JournalComptable = db.journalComptable;
+const Reservation = db.reservations;
+const Budget = db.budget;
+exports.newTransaction = async (req, res) => {
+  const t = await Transaction.sequelize.transaction(); // début transaction SQL
+  try {
+    const {
+      type,
+      montant,
+      date_transaction,
+      description,
+      module,
+      mode_paiement,
+    } = req.body;
+
+    if (!type || !montant || !module || !mode_paiement) {
+      return res.status(400).json({
+        error: "Champs requis : type, montant, module, mode_paiement",
+      });
+    }
+
+    // Création de la transaction
+    const newT = await Transaction.create(
+      {
+        type,
+        montant,
+        date_transaction: date_transaction || new Date(),
+        description: description || "",
+        module,
+        mode_paiement,
+      },
+      { transaction: t }
+    );
+
+    // Déterminer les comptes
+    const comptePaiement = getComptePaiement(mode_paiement);
+    const libelle = description || "Transaction auto";
+
+    let compteDebit, compteCredit;
+
+    if (type === "entree") {
+      compteDebit = comptePaiement;
+      compteCredit = "706000"; // produits / ventes
+    } else if (type === "sortie") {
+      compteDebit = "6xx000"; // charges générales
+      compteCredit = comptePaiement;
+    } else {
+      throw new Error("Type invalide (doit être 'entree' ou 'sortie')");
+    }
+
+    const numero_piece = `TX${newT.id}`;
+
+    await JournalComptable.create(
+      {
+        date: newT.date_transaction,
+        numero_piece,
+        compte: compteDebit,
+        libelle,
+        debit: montant,
+        credit: 0,
+        transaction_id: newT.id,
+        type_ecriture: "auto",
+      },
+      { transaction: t }
+    );
+
+    // Écriture crédit
+    await JournalComptable.create(
+      {
+        date: newT.date_transaction,
+        numero_piece,
+        compte: compteCredit,
+        libelle,
+        debit: 0,
+        credit: montant,
+        transaction_id: newT.id,
+        type_ecriture: "auto",
+      },
+      { transaction: t }
+    );
+
+    await t.commit();
+
+    return res.status(201).json({
+      message: "Transaction + écritures comptables créées",
+      data: newT,
+    });
+  } catch (error) {
+    await t.rollback();
+    console.error("Erreur création transaction :", error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.updateTransaction = async (req, res) => {
+  try {
+    const { idtransaction } = req.params;
+    const transactionBefore = await Transaction.findByPk(idtransaction);
+    if (!transactionBefore) {
+      return res.status(404).json({ error: "No transaction found" });
+    }
+    await Transaction.update(req.body, { where: { id: idtransaction } });
+    return res.status(200).json({ message: "Transaction updated" });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.deleteTransaction = async (req, res) => {
+  try {
+    const { idtransaction } = req.params;
+    const deleted = await Transaction.destroy({
+      where: { id: idtransaction },
+    });
+    if (!deleted) {
+      return res.status(404).json({ error: "No transaction found" });
+    }
+    return res.status(200).json({ message: "Transaction deleted" });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getAllTransactions = async (req, res) => {
+  try {
+    const transactions = await Transaction.findAll();
+    console.log("Got transaction", transactions.length);
+    return res.status(200).json(transactions);
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getTenLastTransactions = async (req, res) => {
+  try {
+    const tenLastTransaction = await Transaction.findAll({
+      order: [["createdAt", "DESC"]],
+      limit: 10,
+    });
+
+    return res.status(200).json(tenLastTransaction);
+  } catch (error) {
+    console.error("Erreur getTenLastTransactions:", error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+exports.getTransactionStats = async (req, res) => {
+  try {
+    const { annee, mois, jour, details } = req.query;
+
+    if (!annee) {
+      return res
+        .status(400)
+        .json({ error: "Le paramètre 'annee' est requis." });
+    }
+
+    const year = parseInt(annee);
+    const month = mois ? parseInt(mois) : null;
+    const day = jour ? parseInt(jour) : null;
+
+    // Construction du filtre de date
+    let dateStart, dateEnd;
+    if (year && month && day) {
+      dateStart = new Date(year, month - 1, day, 0, 0, 0);
+      dateEnd = new Date(year, month - 1, day, 23, 59, 59);
+    } else if (year && month) {
+      dateStart = new Date(year, month - 1, 1);
+      dateEnd = new Date(year, month, 1);
+    } else {
+      dateStart = new Date(year, 0, 1);
+      dateEnd = new Date(year + 1, 0, 1);
+    }
+
+    const dateFilter = {
+      date_transaction: {
+        [Op.gte]: dateStart,
+        [Op.lt]: dateEnd,
+      },
+    };
+
+    // Sommes globales
+    const totalEntree = await Transaction.sum("montant", {
+      where: { type: "entree", ...dateFilter },
+    });
+
+    const totalSortie = await Transaction.sum("montant", {
+      where: { type: "sortie", ...dateFilter },
+    });
+
+    const solde = (totalEntree || 0) - (totalSortie || 0);
+
+    // Par module
+    const modules = ["rh", "cuisine", "chantier", "booking", "autres"];
+    const parModule = {};
+    const where = {};
+
+    if (annee) where.annee = annee;
+    if (mois) where.mois = mois;
+
+    for (const mod of modules) {
+      const entree = await Transaction.sum("montant", {
+        where: { module: mod, type: "entree", ...dateFilter },
+      });
+      const sortie = await Transaction.sum("montant", {
+        where: { module: mod, type: "sortie", ...dateFilter },
+      });
+
+      const t = await Transaction.findAll({
+        where: { module: mod, ...dateFilter },
+      });
+
+      // const recent_expense= await Transaction.fi
+
+      where.module = mod;
+      const budgets = await Budget.findAll({
+        where,
+        order: [
+          ["annee", "DESC"],
+          ["mois", "DESC"],
+        ],
+      });
+      parModule[mod] = {
+        entree: entree || 0,
+        sortie: sortie || 0,
+        total_transaction: t.length || 0,
+        solde: (entree || 0) - (sortie || 0),
+        budgets: budgets[0] || {},
+        recent_expense: t.slice(0, 10),
+      };
+    }
+
+    // Liste détaillée (si demandée)
+    let transactions = [];
+    if (details === "true") {
+      transactions = await Transaction.findAll({
+        where: dateFilter,
+        order: [["date_transaction", "ASC"]],
+      });
+    }
+
+    // get all chamber in the hotels
+
+    const chambreStatus = ["occupé", "disponible", "maintenance"];
+
+    const countChambreStatus = {};
+
+    for (const status of chambreStatus) {
+      const count = await Chambre.count({
+        where: { statut: status },
+      });
+      countChambreStatus[status] = count;
+    }
+
+    const totalNumberChamber = await Chambre.count();
+    const revenuParTypeChambre = await getStatsParTypeChambre(
+      dateStart,
+      dateEnd
+    );
+
+    // const budgetsJuillet2025 = await getBudgets({ annee: annee, mois: mois });
+    const performance_par_chambre = await getPerformanceParTypeChambre(
+      dateStart,
+      dateEnd
+    );
+
+    // const { module } = req.query;
+
+    // Réponse finale
+    return res.status(200).json({
+      filtre: { annee: year, mois: month || null, jour: day || null },
+      total_entree: totalEntree || 0,
+      total_sortie: totalSortie || 0,
+      solde,
+      par_module: parModule,
+      details: transactions,
+
+      total_chambre: totalNumberChamber,
+      chambre_par_status: countChambreStatus,
+      revenu_par_type_chambre: revenuParTypeChambre,
+      performance_par_chambre,
+    });
+  } catch (error) {
+    console.error("Erreur getTransactionStats:", error);
+    return res.status(500).json({ error: error.message });
+  }
+};
+
+function getComptePaiement(mode_paiement) {
+  switch (mode_paiement) {
+    case "MVola":
+      return "514100";
+    case "OrangeMoney":
+      return "514200";
+    case "espece":
+      return "530000";
+    case "cheque":
+      return "511000";
+    case "carte_bancaire":
+    case "virement_bancaire":
+    default:
+      return "512000"; // banque
+  }
+}
+
+async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
+  const whereClause = {
+    statut: "confirmée",
+  };
+
+  if (dateStart && dateEnd) {
+    whereClause.date_debut = { [Op.gte]: dateStart };
+    whereClause.date_fin = { [Op.lte]: dateEnd };
+  }
+
+  const result = await Reservation.findAll({
+    attributes: [
+      [col("chambre.type"), "type"],
+      [fn("COUNT", col("reservation.id")), "nuitees"],
+      [
+        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.prix")),
+        "revenu_total",
+      ],
+    ],
+    include: [
+      {
+        model: Chambre,
+        attributes: [],
+      },
+    ],
+    where: whereClause,
+    group: ["chambre.type"],
+  });
+
+  return result.map((item) => item.get({ plain: true }));
+}
+
+// async function getBudgets({ annee, mois, module }) {
+//   const where = {};
+//   if (annee) where.annee = parseInt(annee);
+//   if (mois) where.mois = parseInt(mois);
+//   if (module) where.module = module;
+
+//   const budgets = await Budget.findAll({
+//     where,
+//     order: [
+//       ["annee", "DESC"],
+//       ["mois", "DESC"],
+//     ],
+//   });
+//   return budgets;
+// }
+
+exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
+  const objectifs = {
+    tauxOccupation: 70, // en %
+    revpar: 90, // Ar par chambre
+  };
+
+  // 1. Dépense maintenance (module chantier)
+  const depenseChantier = await Transaction.sum("montant", {
+    where: {
+      type: "sortie",
+      module: "chantier",
+      date_transaction: {
+        [Op.gte]: dateStart,
+        [Op.lt]: dateEnd,
+      },
+    },
+  });
+
+  // 2. Budget maintenance (chantier)
+  const budgetChantier = await require("./getBudgets")({
+    annee: dateStart.getFullYear(),
+    mois: dateStart.getMonth() + 1,
+    module: "chantier",
+  });
+
+  const budgetValue =
+    budgetChantier.find((b) => b.mois !== 0)?.montant ||
+    budgetChantier.find((b) => b.mois === 0)?.montant ||
+    0;
+
+  const budgetDepasse = budgetValue && depenseChantier > budgetValue;
+  const depassementPercent = budgetValue
+    ? Math.round(((depenseChantier - budgetValue) / budgetValue) * 100)
+    : 0;
+
+  // 3. Recherche de travaux spécifiques (dans la description)
+  const travaux = await Transaction.findOne({
+    where: {
+      module: "chantier",
+      type: "sortie",
+      description: { [Op.like]: "%chambre 301%" },
+      date_transaction: {
+        [Op.gte]: dateStart,
+        [Op.lt]: dateEnd,
+      },
+    },
+  });
+
+  // 4. Taux d’occupation
+  const nuitées = await Reservation.findAll({
+    where: {
+      statut: "confirmée",
+      date_debut: { [Op.gte]: dateStart },
+      date_fin: { [Op.lte]: dateEnd },
+    },
+    attributes: [
+      [fn("SUM", literal("DATEDIFF(date_fin, date_debut)")), "total_nuitees"],
+    ],
+    raw: true,
+  });
+
+  const totalChambres = await Chambre.count();
+
+  const daysInMonth = Math.floor((dateEnd - dateStart) / (1000 * 60 * 60 * 24));
+  const totalNuitsDispo = totalChambres * daysInMonth;
+  const nuitesOccupees = parseInt(nuitées[0]?.total_nuitees || "0");
+
+  const tauxOccupation = totalNuitsDispo
+    ? Math.round((nuitesOccupees / totalNuitsDispo) * 100)
+    : 0;
+
+  const variationTaux = tauxOccupation - objectifs.tauxOccupation;
+
+  // 5. RevPAR
+  const revenuChambre = await Reservation.findAll({
+    where: {
+      statut: "confirmée",
+      date_debut: { [Op.gte]: dateStart },
+      date_fin: { [Op.lte]: dateEnd },
+    },
+    include: [
+      {
+        model: Chambre,
+        attributes: [],
+      },
+    ],
+    attributes: [
+      [
+        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.prix")),
+        "revenu",
+      ],
+    ],
+    raw: true,
+  });
+
+  const revpar = totalChambres
+    ? parseFloat(revenuChambre[0]?.revenu || 0) / totalChambres
+    : 0;
+
+  return {
+    budget_maintenance: budgetDepasse
+      ? `Budget maintenance dépassé (+${depassementPercent}%)`
+      : null,
+
+    travaux_specifiques: travaux
+      ? `Travaux chambre 301 (+${depassementPercent}%)`
+      : null,
+
+    taux_occupation: {
+      valeur: tauxOccupation,
+      variation: variationTaux,
+      alerte:
+        variationTaux < 0
+          ? "en dessous de l’objectif"
+          : variationTaux > 0
+          ? "au-dessus de l’objectif"
+          : "objectif atteint",
+    },
+
+    revpar: {
+      valeur: parseFloat(revpar.toFixed(1)),
+      objectif: objectifs.revpar,
+      atteint: revpar >= objectifs.revpar,
+    },
+  };
+};
+
+async function getPerformanceParTypeChambre(dateStart, dateEnd) {
+  // Nombre total de chambres par type
+  const chambres = await Chambre.findAll({
+    attributes: [
+      [col("type"), "type"],
+      [fn("COUNT", "*"), "total_chambres"],
+      [fn("AVG", col("prix")), "prix_moyen"],
+    ],
+    group: ["type"],
+    raw: true,
+  });
+
+  // Nuitées & revenus par type de chambre
+  const stats = await Reservation.findAll({
+    attributes: [
+      [col("chambre.type"), "type"],
+      [fn("SUM", literal("DATEDIFF(date_fin, date_debut)")), "nuitees_vendues"],
+      [
+        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.prix")),
+        "revenu_total",
+      ],
+    ],
+    include: [
+      {
+        model: Chambre,
+        attributes: [],
+      },
+    ],
+    where: {
+      statut: "confirmée",
+      date_debut: { [Op.gte]: dateStart },
+      date_fin: { [Op.lte]: dateEnd },
+    },
+    group: ["chambre.type"],
+    raw: true,
+  });
+
+  // Nombre total de jours dans la période
+  const daysInPeriod = Math.floor(
+    (dateEnd - dateStart) / (1000 * 60 * 60 * 24)
+  );
+
+  // Fusionner les deux tableaux
+  return chambres.map((c) => {
+    const s = stats.find((x) => x.type === c.type) || {
+      nuitees_vendues: 0,
+      revenu_total: 0,
+    };
+
+    const totalNuitsDisponibles = c.total_chambres * daysInPeriod;
+    const tauxOccupation = totalNuitsDisponibles
+      ? Math.round((s.nuitees_vendues / totalNuitsDisponibles) * 100)
+      : 0;
+
+    const prixMoyen = s.nuitees_vendues
+      ? parseFloat(s.revenu_total) / parseFloat(s.nuitees_vendues)
+      : parseFloat(c.prix_moyen);
+
+    return {
+      type: c.type,
+      nombre_chambres: parseInt(c.total_chambres),
+      revenu_total: parseFloat(s.revenu_total).toFixed(2),
+      taux_occupation: tauxOccupation,
+      prix_moyen: parseFloat(prixMoyen.toFixed(2)),
+      nuitees_vendues: parseInt(s.nuitees_vendues),
+    };
+  });
+}
