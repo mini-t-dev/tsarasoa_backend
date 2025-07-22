@@ -1,4 +1,5 @@
 const db = require('../models');
+const { Op, Sequelize } = require('sequelize');
 const ProjetChantier = db.projetsChantier;
 const ProjectMaterial = db.projectMaterial;
 const Material = db.materiaux;
@@ -1415,3 +1416,447 @@ exports.updateOutillage = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 }; 
+
+// Historique
+exports.getChantierHistory = async (req, res) => {
+  try {
+    const history = [];
+
+    // 1. Projets terminés
+    const projetsTermines = await ProjetChantier.findAll({
+      where: { status: 'completed' }
+    });
+    projetsTermines.forEach(p => {
+      history.push({
+        id: p.id,
+        type: 'project_completed',
+        title: `Projet ${p.name} Terminé`,
+        description: `${p.name} terminé avec succès.`,
+        date: p.updatedAt,
+        project: p.name,
+        client: p.client,
+        value: parseFloat(p.budget),
+        details: {
+          duration: `${Math.ceil((new Date(p.endDate) - new Date(p.startDate)) / (1000 * 60 * 60 * 24))} jours`,
+          budget: p.budget,
+          savings: parseFloat(p.budget) - parseFloat(p.spent),
+          team: 'Non défini'
+        }
+      });
+    });
+
+    // 2. Projets démarrés
+    const projetsDebutes = await ProjetChantier.findAll({
+      where: { status: 'in_progress' }
+    });
+    projetsDebutes.forEach(p => {
+      history.push({
+        id: p.id,
+        type: 'project_started',
+        title: `Démarrage ${p.name}`,
+        description: `Début des travaux : ${p.name}`,
+        date: p.startDate,
+        project: p.name,
+        client: p.client,
+        value: parseFloat(p.budget),
+        details: {
+          duration: 'Non défini',
+          team: 'Non défini',
+          type: 'Construction'
+        }
+      });
+    });
+
+    // Mouvements de matériaux
+    try {
+      // Vérifier d'abord si MaterialMovement existe
+      if (typeof MaterialMovement !== 'undefined') {
+        const mouvementsMateriaux = await MaterialMovement.findAll({
+          include: [
+            {
+              model: Material,
+              as: 'material',
+              attributes: ['id', 'name', 'category', 'unit'],
+              required: false // LEFT JOIN au lieu de INNER JOIN
+            }
+          ],
+          order: [['date', 'DESC']]
+        });
+        console.log(`Mouvements de matériaux trouvés: ${mouvementsMateriaux.length}`);
+
+        mouvementsMateriaux.forEach(mouvement => {
+          const typeLabels = {
+            'entry': 'Entrée de matériau',
+            'exit': 'Sortie de matériau',
+            'transfer': 'Transfert de matériau',
+            'return': 'Retour de matériau'
+          };
+
+          const typeDescriptions = {
+            'entry': 'Réception de matériau',
+            'exit': 'Utilisation de matériau',
+            'transfer': 'Transfert de matériau',
+            'return': 'Retour de matériau'
+          };
+
+          history.push({
+            id: `material_movement_${mouvement.id}`,
+            type: 'material_movement',
+            subType: mouvement.type,
+            title: `${typeLabels[mouvement.type]} - ${mouvement.materialName}`,
+            description: `${typeDescriptions[mouvement.type]} : ${mouvement.quantity} ${mouvement.unit} de ${mouvement.materialName}`,
+            date: mouvement.date,
+            project: mouvement.projectName || 'Aucun projet',
+            client: 'N/A',
+            value: parseFloat(mouvement.totalValue) || 0,
+            details: {
+              material: mouvement.materialName,
+              category: mouvement.material?.category || 'Non défini',
+              quantity: mouvement.quantity,
+              unit: mouvement.unit,
+              reason: mouvement.reason,
+              supplier: mouvement.supplier || 'Non défini',
+              unitPrice: parseFloat(mouvement.unitPrice) || 0,
+              totalValue: parseFloat(mouvement.totalValue) || 0,
+              fromLocation: mouvement.fromLocation || 'Non défini',
+              toLocation: mouvement.toLocation || 'Non défini',
+              notes: mouvement.notes || ''
+            }
+          });
+        });
+      } else {
+        console.log("MaterialMovement n'est pas défini, on passe...");
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des mouvements de matériaux:", error);
+    }
+
+    // 4. Maintenances outils
+    try {
+      // Vérifier d'abord si MaintenanceRecord existe
+      if (typeof MaintenanceRecord !== 'undefined') {
+        const maintenances = await MaintenanceRecord.findAll({
+          include: [
+            {
+              model: Tool,
+              as: 'tool',
+              attributes: ['id', 'name', 'category', 'status'],
+              // required: false // LEFT JOIN au lieu de INNER JOIN
+            }
+          ],
+          order: [['performedDate', 'DESC']]
+        });
+        console.log(`Maintenances trouvées: ${maintenances.length}`);
+
+        maintenances.forEach(maintenance => {
+          const typeLabels = {
+            'preventive': 'Maintenance préventive',
+            'corrective': 'Maintenance corrective',
+            'emergency': 'Maintenance d\'urgence'
+          };
+
+          const typeDescriptions = {
+            'preventive': 'Maintenance préventive planifiée',
+            'corrective': 'Réparation suite à un problème',
+            'emergency': 'Intervention d\'urgence'
+          };
+
+          history.push({
+            id: `tool_maintenance_${maintenance.id}`,
+            type: 'tool_maintenance',
+            subType: maintenance.type,
+            title: `${typeLabels[maintenance.type]} - ${maintenance.tool?.name || 'Outil inconnu'}`,
+            description: `${typeDescriptions[maintenance.type]} : ${maintenance.description}`,
+            date: maintenance.performedDate,
+            project: 'Maintenance',
+            client: 'N/A',
+            value: parseFloat(maintenance.cost) || 0,
+            details: {
+              tool: maintenance.tool?.name || 'Outil inconnu',
+              category: maintenance.tool?.category || 'Non défini',
+              // brand: maintenance.tool?.brand || 'Non défini',
+              // model: maintenance.tool?.model || 'Non défini',
+              maintenanceType: maintenance.type,
+              description: maintenance.description,
+              cost: parseFloat(maintenance.cost) || 0,
+              performedBy: maintenance.performedBy,
+              partsReplaced: maintenance.partsReplaced || [],
+              notes: maintenance.notes || ''
+            }
+          });
+        });
+      } else {
+        console.log("MaintenanceRecord n'est pas défini, on passe...");
+      }
+    } catch (error) {
+      console.error("Erreur lors de la récupération des maintenances:", error);
+    }
+
+    // Trier tout l'historique par date (plus récent en premier)
+    history.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json({history});
+  } catch (error) {
+    console.error('Erreur lors de la récupération de l\'historique:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur interne du serveur lors de la récupération de l\'historique'
+    });
+  }
+};
+
+// Vue d'ensemble
+exports.getProjectStats = async (req, res) => {
+  try {
+    const [total, inProgress, completed, onHold, cancelled] = await Promise.all([
+      ProjetChantier.count(),
+      ProjetChantier.count({ where: { status: 'in_progress' } }),
+      ProjetChantier.count({ where: { status: 'completed' } }),
+      ProjetChantier.count({ where: { status: 'on_hold' } }),
+      ProjetChantier.count({ where: { status: 'cancelled' } }),
+    ]);
+
+    res.status(200).json({
+      message: "Statistiques récupérées avec succès",
+      data: {
+        total,
+        inProgress,
+        completed,
+        onHold,
+        cancelled
+      }
+    });
+  } catch (error) {
+    console.error('Erreur lors de la récupération des stats:', error);
+    res.status(500).json({
+      message: "Erreur lors de la récupération des statistiques",
+      error: error.message
+    });
+  }
+};
+
+exports.getMaterialStats = async (req, res) => {
+  try {
+    const [total, lowStock] = await Promise.all([
+      Material.count(),
+      Material.count({ where: { status: 'low_stock' } })
+    ]);
+
+    res.status(200).json({
+      message: "Statistiques des matériaux récupérées avec succès",
+      data: {
+        totalMaterials: total,
+        lowStockItems: lowStock
+      }
+    });
+  } catch (error) {
+    console.error("Erreur lors de la récupération des stats matériaux:", error);
+    res.status(500).json({
+      message: "Erreur serveur",
+      error: error.message
+    });
+  }
+};
+
+exports.getToolsStats = async (req, res) => {
+  try {
+    console.log("Début récupération outils");
+
+    const totalTools = await Tool.count();
+    console.log("Total tools:", totalTools);
+
+    const toolsInUse = await Tool.count({ where: { status: 'in_use' } });
+    console.log("Tools in use:", toolsInUse);
+
+    const underMaintenance = await Tool.count({ where: { status: 'maintenance' } });
+    console.log("Under maintenance:", underMaintenance);
+
+    res.json({
+      data: {
+        toolsInUse,
+        underMaintenance,
+        totalTools
+      }
+    });
+  } catch (error) {
+    console.error("Erreur dans getToolsStats :", error);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+};
+
+exports.findInProgressProjects = async (req, res) => {
+  try {
+    const projects = await ProjetChantier.findAll({ 
+      where: { status: 'in_progress' },
+      order: [['endDate', 'ASC']]
+    });
+    res.json(projects);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getRecentMaterialMovements = async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 5;
+    
+    const movements = await MaterialMovement.findAll({
+      where: {
+        type: ['entry', 'exit']
+      },
+      order: [['date', 'DESC']],
+      limit,
+      include: [
+        {
+          model: Material,
+          as: 'material',
+          attributes: ['name', 'unit'],
+          required: false
+        },
+        {
+          model: ProjetChantier, // Utilisez le bon modèle
+          as: 'projet_chantier', // Utilisez le même alias que dans votre association
+          attributes: ['name'],
+          required: false
+        }
+      ]
+    });
+
+    const formattedMovements = movements.map(movement => ({
+      id: movement.id,
+      type: movement.type,
+      material: movement.material?.name || movement.materialName,
+      quantity: movement.quantity,
+      unit: movement.material?.unit || movement.unit,
+      project: movement.projet_chantier?.name || movement.projectName, // Adaptez aussi ici
+      supplier: movement.supplier,
+      value: movement.totalValue,
+      date: movement.date.toISOString().split('T')[0]
+    }));
+
+    res.json(formattedMovements);
+  } catch (error) {
+    console.error('Erreur:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+};
+
+// Alerte Vue d'ensemble
+exports.getAlerts = async (req, res) => {
+  try {
+    const { limit } = req.query;
+
+    // Validation du paramètre limit
+    const parsedLimit = limit ? parseInt(limit) : undefined;
+    if (limit && isNaN(parsedLimit)) {
+      return res.status(400).json({ message: 'Le paramètre limit doit être un nombre' });
+    }
+
+    // 1. Alertes de stock bas
+    const lowStockMaterials = await Material.findAll({
+      where: {
+        currentStock: {
+          [Op.lte]: Sequelize.col('minimumThreshold')
+        }
+      },
+      limit: parsedLimit
+    });
+
+    // 2. Alertes de maintenance
+    const upcomingMaintenance = await MaintenanceRecord.findAll({
+      where: {
+        performedDate: {
+          [Op.between]: [new Date(), new Date(new Date().setDate(new Date().getDate() + 7))]
+        }
+      },
+      include: [{
+        model: Tool,
+        as: 'tool'
+      }],
+      limit: parsedLimit
+    });
+
+    // 3. Alertes de projet
+    const overdueProjects = await ProjetChantier.findAll({
+      where: {
+        endDate: { [Op.lt]: new Date() },
+        status: 'in_progress'
+      },
+      limit: parsedLimit
+    });
+
+    const alerts = [
+      ...lowStockMaterials.map(material => ({
+        id: `stock-${material.id}`,
+        type: 'stock',
+        message: `Stock faible: ${material.name} (${material.currentStock}/${material.minimumThreshold} ${material.unit})`,
+        priority: material.currentStock === 0 ? 'high' : 'medium',
+        materialId: material.id,
+        actionRequired: true
+      })),
+      ...upcomingMaintenance.map(record => ({
+        id: `maint-${record.id}`,
+        type: 'maintenance',
+        message: `Maintenance prévue pour ${record.tool.name}`,
+        priority: 'medium',
+        toolId: record.toolId,
+        date: record.performedDate.toISOString()
+      })),
+      ...overdueProjects.map(project => ({
+        id: `proj-${project.id}`,
+        type: 'project',
+        message: `Projet en retard: ${project.name}`,
+        priority: 'high',
+        project: project.name,
+        projectId: project.id
+      }))
+    ];
+
+    res.json(alerts);
+  } catch (error) {
+    console.error('Error fetching alerts:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+exports.getCriticalAlerts = async (req, res) => {
+  try {
+    const alerts = await Material.findAll({
+      where: {
+        currentStock: 0,
+        status: 'out_of_stock'
+      }
+    }).then(materials => 
+      materials.map(material => ({
+        id: `critical-${material.id}`,
+        type: 'stock',
+        message: `RUPTURE DE STOCK: ${material.name}`,
+        priority: 'high',
+        materialId: material.id,
+        actionRequired: true
+      }))
+    );
+
+    res.json(alerts);
+  } catch (error) {
+    console.error('Error fetching critical alerts:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+exports.getAllBudget = async (req, res) => {
+  try {
+    const result = await ProjetChantier.findAll({
+      attributes: [
+        [require('sequelize').fn('SUM', require('sequelize').col('budget')), 'totalBudget']
+      ]
+    });
+
+    const totalBudget = result[0].dataValues.totalBudget || 0;
+
+    res.json({ totalBudget });
+  } catch (error) {
+    console.error('Erreur lors du calcul du budget total:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+};
