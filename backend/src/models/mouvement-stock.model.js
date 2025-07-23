@@ -14,7 +14,7 @@ module.exports = (sequelize, Sequelize) => {
       }
     },
     type: {
-      type: Sequelize.ENUM('entrée', 'sortie'),
+      type: Sequelize.ENUM('entree', 'sortie'),
       allowNull: false
     },
     prix_unitaire : {

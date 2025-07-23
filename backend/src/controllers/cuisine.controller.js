@@ -158,7 +158,7 @@ exports.recordStockMovement = async (req, res) => {
 
       // Update stock level
       let newStock = parseFloat(ingredient.stock_actuel);
-      if (type === "entrée") {
+      if (type === "entree") {
         newStock += parseFloat(quantite);
       } else if (type === "sortie") {
         newStock -= parseFloat(quantite);
@@ -212,7 +212,7 @@ exports.getAllMouvementsStock = async (req, res) => {
       id: mouvement.id,
       ingredient_id: mouvement.ingredient_id,
       ingredient_nom: mouvement.ingredient?.nom || "",
-      type: mouvement.type === "entrée" ? "entree" : "sortie",
+      type: mouvement.type,
       quantite: parseFloat(mouvement.quantite),
       prix_unitaire: mouvement.prix_unitaire
         ? parseFloat(mouvement.prix_unitaire)
@@ -1861,7 +1861,6 @@ exports.invalidateSupplyPlan = async (req, res) => {
     });
   }
 };
-
 exports.getDashboardData = async (req, res) => {
   try {
     // 1. Nombre total de produits en stock
@@ -1921,11 +1920,39 @@ exports.getDashboardData = async (req, res) => {
       limit: 10,
     });
 
-    // 6. Consommation hebdomadaire (7 derniers jours)
-    const consommationHebdo = await MouvementStock.findAll({
+    // 6. Top produits consommés (7 derniers jours) - NOUVELLE LOGIQUE
+    const topProduitsConsommes = await MouvementStock.findAll({
       attributes: [
+        "ingredient_id",
+        [sequelize.fn("SUM", sequelize.col("quantite")), "total_consomme"],
+      ],
+      include: [
+        {
+          model: Ingredient,
+          as: "ingredient",
+          attributes: ["nom", "unite", "categorie"],
+          where: {
+            statut: "disponible",
+          },
+        },
+      ],
+      where: {
+        type: "sortie",
+        date_mouvement: {
+          [Op.gte]: sequelize.literal("DATE_SUB(NOW(), INTERVAL 7 DAY)"),
+        },
+      },
+      group: ["ingredient_id", "ingredient.id"],
+      having: sequelize.literal("total_consomme > 0"),
+      order: [[sequelize.literal("total_consomme"), "DESC"]],
+      limit: 8,
+    });
+
+    // 7. Statistiques de consommation globale
+    const statsConsommation = await MouvementStock.findAll({
+      attributes: [
+        [sequelize.fn("COUNT", sequelize.col("id")), "nombre_mouvements"],
         [sequelize.fn("DATE", sequelize.col("date_mouvement")), "date"],
-        [sequelize.fn("SUM", sequelize.col("quantite")), "total_quantite"],
       ],
       where: {
         type: "sortie",
@@ -1958,9 +1985,16 @@ exports.getDashboardData = async (req, res) => {
             ? "faible"
             : "attention",
       })),
-      consommationHebdo: consommationHebdo.map((item) => ({
+      topProduitsConsommes: topProduitsConsommes.map((item) => ({
+        id: item.ingredient_id,
+        nom: item.ingredient.nom,
+        quantiteConsommee: parseFloat(item.dataValues.total_consomme),
+        unite: item.ingredient.unite,
+        categorie: item.ingredient.categorie,
+      })),
+      activiteHebdo: statsConsommation.map((item) => ({
         date: item.dataValues.date,
-        quantite: item.dataValues.total_quantite,
+        nombreMouvements: parseInt(item.dataValues.nombre_mouvements),
       })),
     };
 
