@@ -4,6 +4,7 @@ const Pointage = db.pointages;
 const Conge = db.conges;
 const Avance = db.avances;
 const BulletinPaie = db.bulletinsPaies;
+const {Op} = db.Sequelize
 
 // Créer un nouvel employé
 exports.createEmploye = async (req, res) => {
@@ -393,18 +394,139 @@ exports.getPresenceStatisticsByDate = async (req, res) => {
 // Créer un nouveau congé
 exports.createConge = async (req, res) => {
   try {
-    const conge = await Conge.create(req.body);
-    res.status(201).json(conge);
+    const { employe_id, date_debut, date_fin, type, commentaire } = req.body;
+
+    // Validation des dates
+    const startDate = new Date(date_debut);
+    const endDate = new Date(date_fin);
+    const today = new Date();
+
+    if (startDate < today) {
+      return res.status(400).json({ 
+        message: "La date de début ne peut pas être antérieure à aujourd'hui" 
+      });
+    }
+
+    if (endDate <= startDate) {
+      return res.status(400).json({ 
+        message: "La date de fin doit être postérieure à la date de début" 
+      });
+    }
+
+    // Vérifier les chevauchements de congés
+    const overlappingLeaves = await Conge.findAll({
+      where: {
+        employe_id,
+        statut: { [Op.in]: ['en_attente', 'approuve'] },
+        [Op.or]: [
+          {
+            date_debut: { [Op.between]: [startDate, endDate] }
+          },
+          {
+            date_fin: { [Op.between]: [startDate, endDate] }
+          },
+          {
+            [Op.and]: [
+              { date_debut: { [Op.lte]: startDate } },
+              { date_fin: { [Op.gte]: endDate } }
+            ]
+          }
+        ]
+      }
+    });
+
+    if (overlappingLeaves.length > 0) {
+      return res.status(400).json({ 
+        message: "Il existe déjà un congé sur cette période" 
+      });
+    }
+
+    const conge = await Conge.create({
+      employe_id,
+      date_debut: startDate,
+      date_fin: endDate,
+      type,
+      commentaire,
+      statut: 'en_attente'
+    });
+
+    // Récupérer le congé avec les informations de l'employé
+    const congeWithEmployee = await Conge.findByPk(conge.id, {
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }]
+    });
+
+    res.status(201).json(congeWithEmployee);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 };
 
-// Get les congés par employé
+// Obtenir tous les congés avec filtres
+exports.getAllConges = async (req, res) => {
+  try {
+    const { statut, type, employe_id, date_debut, date_fin } = req.query;
+    const where = {};
+
+    if (statut) where.statut = statut;
+    if (type) where.type = type;
+    if (employe_id) where.employe_id = employe_id;
+
+    if (date_debut && date_fin) {
+      where.date_debut = {
+        [Op.between]: [new Date(date_debut), new Date(date_fin)]
+      };
+    }
+
+    const conges = await Conge.findAll({
+      where,
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }],
+      order: [['created_at', 'DESC']]
+    });
+
+    res.json({
+      data: conges,
+      message: 'Liste des congés récupérée avec succès'
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Obtenir un congé par ID
+exports.getCongeById = async (req, res) => {
+  try {
+    const conge = await Conge.findByPk(req.params.id, {
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }]
+    });
+
+    if (!conge) {
+      return res.status(404).json({ message: 'Congé non trouvé' });
+    }
+
+    res.json(conge);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Obtenir les congés par employé
 exports.getCongesByEmploye = async (req, res) => {
   try {
     const conges = await Conge.findAll({
       where: { employe_id: req.params.employeId },
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }],
       order: [['date_debut', 'DESC']]
     });
     res.json(conges);
@@ -413,17 +535,150 @@ exports.getCongesByEmploye = async (req, res) => {
   }
 };
 
-// Update un congé
-exports.updateConge = async (req, res) => {
+// Approuver un congé
+exports.approveConge = async (req, res) => {
   try {
     const conge = await Conge.findByPk(req.params.id);
+    
     if (!conge) {
       return res.status(404).json({ message: 'Congé non trouvé' });
     }
-    await conge.update(req.body);
-    res.json(conge);
+
+    if (conge.statut !== 'en_attente') {
+      return res.status(400).json({ 
+        message: 'Seuls les congés en attente peuvent être approuvés' 
+      });
+    }
+
+    await conge.update({ statut: 'approuve' });
+    
+    const updatedConge = await Conge.findByPk(req.params.id, {
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }]
+    });
+
+    res.json(updatedConge);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Refuser un congé
+exports.rejectConge = async (req, res) => {
+  try {
+    const { motif_refus } = req.body;
+    const conge = await Conge.findByPk(req.params.id);
+    
+    if (!conge) {
+      return res.status(404).json({ message: 'Congé non trouvé' });
+    }
+
+    if (conge.statut !== 'en_attente') {
+      return res.status(400).json({ 
+        message: 'Seuls les congés en attente peuvent être refusés' 
+      });
+    }
+
+    await conge.update({ 
+      statut: 'refuse',
+      commentaire: motif_refus ? `${conge.commentaire ? conge.commentaire + ' - ' : ''}Motif de refus: ${motif_refus}` : conge.commentaire
+    });
+    
+    const updatedConge = await Conge.findByPk(req.params.id, {
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }]
+    });
+
+    res.json(updatedConge);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Mettre à jour un congé
+exports.updateConge = async (req, res) => {
+  try {
+    const conge = await Conge.findByPk(req.params.id);
+    
+    if (!conge) {
+      return res.status(404).json({ message: 'Congé non trouvé' });
+    }
+
+    // Seuls les congés en attente peuvent être modifiés
+    if (conge.statut !== 'en_attente') {
+      return res.status(400).json({ 
+        message: 'Seuls les congés en attente peuvent être modifiés' 
+      });
+    }
+
+    await conge.update(req.body);
+    
+    const updatedConge = await Conge.findByPk(req.params.id, {
+      include: [{
+        model: Employe,
+        as: 'employe'
+      }]
+    });
+
+    res.json(updatedConge);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Supprimer un congé
+exports.deleteConge = async (req, res) => {
+  try {
+    const conge = await Conge.findByPk(req.params.id);
+    
+    if (!conge) {
+      return res.status(404).json({ message: 'Congé non trouvé' });
+    }
+
+    // Seuls les congés en attente ou refusés peuvent être supprimés
+    if (conge.statut === 'approuve') {
+      return res.status(400).json({ 
+        message: 'Les congés approuvés ne peuvent pas être supprimés' 
+      });
+    }
+
+    await conge.destroy();
+    res.json({ message: 'Congé supprimé avec succès' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Statistiques des congés
+exports.getCongeStats = async (req, res) => {
+  try {
+    console.log("test +++++++++++++++++++++")
+    const stats = await Conge.findAll({
+      attributes: [
+        'statut',
+        [Conge.sequelize.fn('COUNT', Conge.sequelize.col('id')), 'count']
+      ],
+      group: ['statut']
+    });
+
+    const typeStats = await Conge.findAll({
+      attributes: [
+        'type',
+        [Conge.sequelize.fn('COUNT', Conge.sequelize.col('id')), 'count']
+      ],
+      group: ['type']
+    });
+
+    res.json({
+      byStatus: stats,
+      byType: typeStats
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 };
 

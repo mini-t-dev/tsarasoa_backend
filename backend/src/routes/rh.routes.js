@@ -21,6 +21,12 @@ router.get('/statistiques/presence/:date', rhController.getPresenceStatisticsByD
 
 // Leave Routes
 router.post('/conges', rhController.createConge);
+router.get('/conges', rhController.getAllConges);
+router.get('/conges/stats', rhController.getCongeStats);
+router.get('/conges/:id', rhController.getCongeById);
+router.delete('/conges/:id', rhController.deleteConge);
+router.patch('/conges/:id/approve', rhController.approveConge);
+router.patch('/conges/:id/reject', rhController.rejectConge);
 router.get('/conges/:employeId', rhController.getCongesByEmploye);
 router.put('/conges/:id', rhController.updateConge);
 
