@@ -490,6 +490,51 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   };
 };
 
+exports.getDashboardStatsFromCaisse = async (req, res) => {
+  try {
+    const { annee, mois } = req.query;
+
+    if (!annee) {
+      return res
+        .status(400)
+        .json({ error: "Le paramètre 'annee' est requis." });
+    }
+
+    const year = parseInt(annee);
+    const month = mois ? parseInt(mois) : null;
+
+    // Construction du filtre de date
+    let dateStart, dateEnd;
+    if (year && month) {
+      dateStart = new Date(year, month - 1, 1);
+      dateEnd = new Date(year, month, 1);
+    } else {
+      dateStart = new Date(year, 0, 1);
+      dateEnd = new Date(year + 1, 0, 1);
+    }
+    const dateFilter = {
+      date_transaction: {
+        [Op.gte]: dateStart,
+        [Op.lt]: dateEnd,
+      },
+    };
+    const totalEntree = await Transaction.sum("montant", {
+      where: { type: "entree", ...dateFilter },
+    });
+
+    const totalSortie = await Transaction.sum("montant", {
+      where: { type: "sortie", ...dateFilter },
+    });
+
+    return res
+      .status(200)
+      .json({ totalEntree: totalEntree || 0, totalSortie: totalSortie || 0 });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json(error);
+  }
+};
+
 async function getPerformanceParTypeChambre(dateStart, dateEnd) {
   // Nombre total de chambres par type
   const chambres = await Chambre.findAll({

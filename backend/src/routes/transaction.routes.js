@@ -16,4 +16,8 @@ router.post("/new-transaction", transactionController.newTransaction);
 router.get("/get-full-compta", transactionController.getTransactionStats);
 router.get("/get-ten-compta", transactionController.getTenLastTransactions);
 
+router.get(
+  "/get-caisses-dashboard",
+  transactionController.getDashboardStatsFromCaisse
+);
 module.exports = router;
