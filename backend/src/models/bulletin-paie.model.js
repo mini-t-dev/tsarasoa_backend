@@ -13,41 +13,49 @@ module.exports = (sequelize, Sequelize) => {
         key: 'id'
       }
     },
-    mois: {
-      type: Sequelize.INTEGER,
+    periode_debut: {
+      type: Sequelize.DATEONLY,
       allowNull: false
     },
-    annee: {
-      type: Sequelize.INTEGER,
+    periode_fin: {
+      type: Sequelize.DATEONLY,
       allowNull: false
     },
     salaire_base: {
       type: Sequelize.DECIMAL(10, 2),
       allowNull: false
     },
-    heures_supplementaires: {
+    heures_prevues: {
+      type: Sequelize.DECIMAL(5, 2),
+      allowNull: false
+    },
+    heures_travaillees: {
+      type: Sequelize.DECIMAL(5, 2),
+      allowNull: false
+    },
+    heures_absences: {
       type: Sequelize.DECIMAL(5, 2),
       defaultValue: 0
     },
-    montant_heures_sup: {
-      type: Sequelize.DECIMAL(10, 2),
+    minutes_retard_total: {
+      type: Sequelize.INTEGER,
       defaultValue: 0
     },
-    primes: {
-      type: Sequelize.DECIMAL(10, 2),
-      defaultValue: 0
-    },
-    deductions: {
-      type: Sequelize.DECIMAL(10, 2),
-      defaultValue: 0
-    },
-    net_a_payer: {
+    salaire_brut: {
       type: Sequelize.DECIMAL(10, 2),
       allowNull: false
     },
+    salaire_net: {
+      type: Sequelize.DECIMAL(10, 2),
+      allowNull: false
+    },
+    details_calcul: {
+      type: Sequelize.JSON, // Stockage des détails de calcul
+      allowNull: true
+    },
     statut: {
-      type: Sequelize.ENUM('en_cours', 'valide', 'paye'),
-      defaultValue: 'en_cours'
+      type: Sequelize.ENUM('brouillon', 'valide', 'paye'),
+      defaultValue: 'brouillon'
     }
   }, {
     timestamps: true,

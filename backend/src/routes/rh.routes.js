@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const rhController = require('../controllers/rh.controller');
+const bulletinPaieController = require('../controllers/bulletinPaieController');
+
 
 // Employee Routes
 router.post('/employes', rhController.createEmploye);
@@ -35,11 +37,16 @@ router.post('/avances', rhController.createAvance);
 router.get('/avances/:employeId', rhController.getAvancesByEmploye);
 
 // Payroll Routes
-router.post('/bulletins', rhController.createBulletinPaie);
-router.get('/bulletins/:employeId', rhController.getBulletinsByEmploye);
-router.put('/bulletins/:id', rhController.updateBulletinPaie);
+router.post('/bulletins', bulletinPaieController.genererBulletinPaie);
+router.get('/bulletins/employe/:employe_id', bulletinPaieController.getBulletinsEmploye);
+router.get('/bulletins/:id', bulletinPaieController.getBulletinDetail);
+router.put('/bulletins/:id/valider', bulletinPaieController.validerBulletin);
+router.get('/bulletins/resume', bulletinPaieController.getResumeBulletins);
 
 // HR Reports
 router.get('/stats/:employeId', rhController.getEmployeStats);
+
+//HR overview
+router.get('/overview', rhController.getHROverview);
 
 module.exports = router; 

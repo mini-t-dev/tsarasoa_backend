@@ -3,7 +3,6 @@ const Employe = db.employes;
 const Pointage = db.pointages;
 const Conge = db.conges;
 const Avance = db.avances;
-const BulletinPaie = db.bulletinsPaies;
 const {Op} = db.Sequelize
 
 // Créer un nouvel employé
@@ -80,7 +79,7 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
         where: {
           date: today
         },
-        required: false, // LEFT JOIN - inclut les employés même s'ils n'ont pas de pointage aujourd'hui
+        required: false, 
         attributes: ['id', 'date', 'heure_arrivee', 'heure_depart', 'commentaire']
       }],
       where: {
@@ -656,7 +655,6 @@ exports.deleteConge = async (req, res) => {
 // Statistiques des congés
 exports.getCongeStats = async (req, res) => {
   try {
-    console.log("test +++++++++++++++++++++")
     const stats = await Conge.findAll({
       attributes: [
         'statut',
@@ -705,40 +703,6 @@ exports.getAvancesByEmploye = async (req, res) => {
   }
 };
 
-// Payroll Controllers
-exports.createBulletinPaie = async (req, res) => {
-  try {
-    const bulletin = await BulletinPaie.create(req.body);
-    res.status(201).json(bulletin);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
-
-exports.getBulletinsByEmploye = async (req, res) => {
-  try {
-    const bulletins = await BulletinPaie.findAll({
-      where: { employe_id: req.params.employeId },
-      order: [['date_emission', 'DESC']]
-    });
-    res.json(bulletins);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-exports.updateBulletinPaie = async (req, res) => {
-  try {
-    const bulletin = await BulletinPaie.findByPk(req.params.id);
-    if (!bulletin) {
-      return res.status(404).json({ message: 'Bulletin non trouvé' });
-    }
-    await bulletin.update(req.body);
-    res.json(bulletin);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
 
 // Additional HR Reports
 exports.getEmployeStats = async (req, res) => {
@@ -791,3 +755,234 @@ exports.getEmployeStats = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 }; 
+
+exports.getHROverview = async (req, res) => {
+  try {
+    const today = new Date();
+    const todayDate = today.toISOString().split('T')[0]; // Format YYYY-MM-DD
+    
+    // 1. Statistiques générales
+    // Nombre total d'employés actifs
+    const totalEmployes = await Employe.count({
+      where: {
+        statut: 'actif'
+      }
+    });
+
+    // Nombre d'employés présents aujourd'hui
+    const presentsAujourdhui = await Pointage.count({
+      where: {
+        date: todayDate,
+        heure_arrivee: {
+          [Op.not]: null
+        }
+      }
+    });
+
+    // Nombre de demandes de congés en attente
+    const congesEnAttente = await Conge.count({
+      where: {
+        statut: 'en_attente'
+      }
+    });
+
+    // 2. Activités récentes (dernières 24-48h)
+    const derniers2Jours = new Date();
+    derniers2Jours.setDate(derniers2Jours.getDate() - 2);
+
+    // Nouveaux employés ajoutés récemment
+    const nouveauxEmployes = await Employe.findAll({
+      where: {
+        created_at: {
+          [Op.gte]: derniers2Jours
+        }
+      },
+      order: [['created_at', 'DESC']],
+      limit: 3,
+      attributes: ['id', 'nom', 'prenom', 'poste', 'created_at']
+    });
+
+    // Congés récemment approuvés
+    const congesApprouves = await Conge.findAll({
+      where: {
+        statut: 'approuve',
+        updated_at: {
+          [Op.gte]: derniers2Jours
+        }
+      },
+      include: [{
+        model: Employe,
+        as: 'employe',
+        attributes: ['nom', 'prenom']
+      }],
+      order: [['updated_at', 'DESC']],
+      limit: 3,
+      attributes: ['id', 'date_debut', 'date_fin', 'type', 'updated_at']
+    });
+
+    // Fonction helper pour calculer la différence de temps
+    const getTimeAgo = (date) => {
+      const now = new Date();
+      const diffInMinutes = Math.floor((now - new Date(date)) / (1000 * 60));
+      
+      if (diffInMinutes < 60) {
+        return `Il y a ${diffInMinutes}min`;
+      } else if (diffInMinutes < 1440) { // moins de 24h
+        const hours = Math.floor(diffInMinutes / 60);
+        return `Il y a ${hours}h`;
+      } else {
+        const days = Math.floor(diffInMinutes / 1440);
+        return `Il y a ${days} jour${days > 1 ? 's' : ''}`;
+      }
+    };
+
+    // Fonction helper pour calculer la durée du congé
+    const calculerDureeConge = (dateDebut, dateFin) => {
+      const debut = new Date(dateDebut);
+      const fin = new Date(dateFin);
+      const diffTime = Math.abs(fin - debut);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      return diffDays;
+    };
+
+    // 3. Construire les activités récentes
+    const activitesRecentes = [];
+
+    // Ajouter les nouveaux employés
+    nouveauxEmployes.forEach(employe => {
+      activitesRecentes.push({
+        type: 'nouvel_employe',
+        titre: 'Nouvel employé ajouté',
+        description: `${employe.prenom} ${employe.nom} - ${employe.poste}`,
+        temps: getTimeAgo(employe.created_at),
+        icon: 'plus',
+        color: 'green'
+      });
+    });
+
+    // Ajouter les congés approuvés
+    congesApprouves.forEach(conge => {
+      const duree = calculerDureeConge(conge.date_debut, conge.date_fin);
+      activitesRecentes.push({
+        type: 'conge_approuve',
+        titre: 'Demande de congé approuvée',
+        description: `${conge.employe.prenom} ${conge.employe.nom} - ${duree} jour${duree > 1 ? 's' : ''}`,
+        temps: getTimeAgo(conge.updated_at),
+        icon: 'calendar',
+        color: 'blue'
+      });
+    });
+
+    // Activité fictive pour les bulletins de paie (à adapter selon votre modèle)
+    activitesRecentes.push({
+      type: 'bulletins_paie',
+      titre: 'Bulletins de paie générés',
+      description: `Mois de ${today.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`,
+      temps: 'Il y a 1 jour',
+      icon: 'dollar',
+      color: 'purple'
+    });
+
+    // Trier les activités par ordre chronologique (les plus récentes en premier)
+    activitesRecentes.sort((a, b) => {
+      // Logique de tri basée sur le temps (simplifié)
+      const timeOrder = { 'min': 1, 'h': 60, 'jour': 1440 };
+      const getMinutes = (temps) => {
+        const match = temps.match(/Il y a (\d+)(min|h|jour)/);
+        if (match) {
+          return parseInt(match[1]) * (timeOrder[match[2]] || 1440);
+        }
+        return 1440; // Par défaut
+      };
+      return getMinutes(a.temps) - getMinutes(b.temps);
+    });
+
+    // 4. Préparer la réponse
+    const hrOverview = {
+      statistiques: {
+        total_employes: totalEmployes,
+        presents_aujourdhui: presentsAujourdhui,
+        conges_en_attente: congesEnAttente
+      },
+      activites_recentes: activitesRecentes.slice(0, 5),
+      actions_rapides: [
+        {
+          titre: 'Ajouter un employé',
+          description: 'Créer un nouveau dossier',
+          icon: 'users',
+          color: 'blue',
+          route: '/hr/employes/nouveau'
+        },
+        {
+          titre: 'Demande de congé',
+          description: 'Nouvelle demande',
+          icon: 'calendar',
+          color: 'yellow',
+          route: '/hr/conges/nouveau'
+        }
+      ],
+      meta: {
+        date_generation: today.toISOString(),
+        periode: todayDate
+      }
+    };
+
+    res.json(hrOverview);
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération de l\'overview RH:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors de la récupération des données RH',
+      error: error.message 
+    });
+  }
+};
+
+// Contrôleur pour récupérer les détails des congés en attente
+exports.getCongesEnAttente = async (req, res) => {
+  try {
+    const congesEnAttente = await Conge.findAll({
+      where: {
+        statut: 'en_attente'
+      },
+      include: [{
+        model: Employe,
+        as: 'employe',
+        attributes: ['id', 'nom', 'prenom', 'poste']
+      }],
+      order: [['created_at', 'ASC']],
+      attributes: ['id', 'date_debut', 'date_fin', 'type', 'commentaire', 'created_at']
+    });
+
+    const congesFormatted = congesEnAttente.map(conge => {
+      const duree = Math.ceil((new Date(conge.date_fin) - new Date(conge.date_debut)) / (1000 * 60 * 60 * 24)) + 1;
+      return {
+        id: conge.id,
+        employe: {
+          nom: `${conge.employe.prenom} ${conge.employe.nom}`,
+          poste: conge.employe.poste
+        },
+        periode: {
+          debut: conge.date_debut,
+          fin: conge.date_fin,
+          duree: duree
+        },
+        type: conge.type,
+        commentaire: conge.commentaire,
+        date_demande: conge.created_at
+      };
+    });
+
+    res.json({
+      total: congesEnAttente.length,
+      conges: congesFormatted
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération des congés en attente:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors de la récupération des congés en attente',
+      error: error.message 
+    });
+  }
+};
