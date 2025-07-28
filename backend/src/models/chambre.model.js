@@ -7,10 +7,6 @@ module.exports = (sequelize, Sequelize) => {
         primaryKey: true,
         autoIncrement: true,
       },
-      nom_chambre: {
-        type: Sequelize.STRING(100),
-        allowNull: false,
-      },
       type: {
         type: Sequelize.STRING(50),
       },

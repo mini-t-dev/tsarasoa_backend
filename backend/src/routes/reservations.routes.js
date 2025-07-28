@@ -27,6 +27,9 @@ router.put("/:id", reservationsController.update);
 // Cancel reservation
 router.delete("/:id", reservationsController.delete);
 
+router.post('/confirm/:id', reservationsController.confirm);
+router.post('/check-out/:id', reservationsController.checkOut);
+
 // Add service to reservation
 router.post('/:id/services', reservationsController.addService);
 

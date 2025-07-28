@@ -30,7 +30,7 @@ module.exports = (sequelize, Sequelize) => {
       allowNull: false
     },
     statut: {
-      type: Sequelize.ENUM('confirmée', 'en_attente', 'annulée'),
+      type: Sequelize.ENUM('confirme', 'en_attente', 'annulée'),
       defaultValue: 'en_attente'
     },
     source: {

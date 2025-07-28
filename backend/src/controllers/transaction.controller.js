@@ -253,7 +253,7 @@ exports.getTransactionStats = async (req, res) => {
 
     // get all chamber in the hotels
 
-    const chambreStatus = ["occupé", "disponible", "maintenance"];
+    const chambreStatus = ["available", "occupied", "maintenance"];
 
     const countChambreStatus = {};
 

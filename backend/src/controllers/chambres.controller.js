@@ -205,9 +205,6 @@ exports.findAvailable = async (req, res) => {
       };
     }
 
-    // Ajouter la condition pour ne retourner que les chambres avec le statut 'disponible'
-    whereCondition.statut = "disponible";
-
     const availableRooms = await Chambre.findAll({
       where: whereCondition,
     });
@@ -295,29 +292,38 @@ exports.delete = async (req, res) => {
   }
 };
 
-// ///============================/// //
-
-exports.findChamberOccupied = async (req, res) => {
+exports.setOccupation = async (req, res) => {
   try {
-    const chambreStatus = ["occupé", "disponible", "maintenance"];
+    const { id } = req.params;
+    const { occupation } = req.body;
 
-    const countChambreStatus = {};
-
-    for (const status of chambreStatus) {
-      const count = await Chambre.count({
-        where: { statut: status },
+    if (!id || !occupation) {
+      return res.status(400).json({
+        message: "Les paramètres id et occupation sont requis",
       });
-      countChambreStatus[status] = count;
     }
 
-    const totalNumberChamber = await Chambre.count();
+    const chambre = await Chambre.findByPk(id);
 
-    return res.status(200).json({
-      total: totalNumberChamber,
-      par_statut: countChambreStatus,
+    if (!chambre) {
+      return res.status(404).json({
+        message: "Chambre non trouvée",
+      });
+    }
+
+    await chambre.update({
+      statut: occupation ? "available" : "disponible",
+    });
+
+    res.status(200).json({
+      message: "Chambre mise à jour avec succès",
+      data: chambre,
     });
   } catch (error) {
-    console.log("Erreur findChamberOccupied:", error);
-    return res.status(500).json({ error: error.message });
+    res.status(500).json({
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la mise à jour de la chambre avec ID=${id}`,
+    });
   }
 };
