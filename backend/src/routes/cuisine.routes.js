@@ -86,6 +86,10 @@ router.delete('/supply-plans/:id', cuisineController.deleteSupplyPlan);
 router.put('/supply-plans/:id/validate', cuisineController.validateSupplyPlan);
 router.put('/supply-plans/:id/invalidate', cuisineController.invalidateSupplyPlan);
 
+
+// Route pour les statistiques générales de cuisine
+router.get('/statistiques/cuisine', cuisineController.getStatistiquesCuisine);
+
 //Routes pour le dashboard
 router.get('/dashboard', cuisineController.getDashboardData);
 

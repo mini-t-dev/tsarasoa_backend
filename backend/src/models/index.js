@@ -74,6 +74,7 @@ db.budget = require("./budget.model.js")(sequelize, Sequelize);
 db.Activite = require('./activite.model.js')(sequelize, Sequelize);
 db.TypeActivite = require('./typeActivite.model.js')(sequelize, Sequelize);
 db.ReservationActivite = require('./reservationActivite.model.js')(sequelize, Sequelize);
+db.Calendrier = require('./calendrier.model.js')(sequelize, Sequelize);
 
 // Define associations
 // Utilisateurs - DemandesStock

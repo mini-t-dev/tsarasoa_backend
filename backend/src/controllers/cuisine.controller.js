@@ -231,6 +231,83 @@ exports.getAllMouvementsStock = async (req, res) => {
   }
 };
 
+exports.getStatistiquesCuisine = async (req, res) => {
+  try {
+    // Récupérer tous les ingrédients
+    const ingredients = await Ingredient.findAll({
+      attributes: ['stock_actuel', 'stock_minimum', 'stock_maximum', 'statut']
+    });
+
+    if (!ingredients || ingredients.length === 0) {
+      return res.status(200).json({
+        stock: {
+          nombre: 0,
+          pourcentage: 0,
+          format: "0%"
+        }
+      });
+    }
+
+    // Calculer les statistiques de stock
+    let stockTotal = 0;
+    let stockMaximumTotal = 0;
+    let ingredientsDisponibles = 0;
+    let ingredientsEnRupture = 0;
+    let ingredientsFaibleStock = 0;
+
+    ingredients.forEach(ingredient => {
+      const stockActuel = parseFloat(ingredient.stock_actuel) || 0;
+      const stockMinimum = parseFloat(ingredient.stock_minimum) || 0;
+      const stockMaximum = parseFloat(ingredient.stock_maximum) || 0;
+
+      stockTotal += stockActuel;
+      stockMaximumTotal += stockMaximum;
+
+      // Compter les statuts
+      if (ingredient.statut === 'disponible' && stockActuel > 0) {
+        ingredientsDisponibles++;
+      }
+      
+      if (stockActuel === 0) {
+        ingredientsEnRupture++;
+      } else if (stockActuel <= stockMinimum) {
+        ingredientsFaibleStock++;
+      }
+    });
+
+    // Calculer le pourcentage de stock global
+    const pourcentageStock = stockMaximumTotal > 0 
+      ? Math.round((stockTotal / stockMaximumTotal) * 100) 
+      : 0;
+
+    // Statistiques détaillées
+    const statistiques = {
+      stock: {
+        nombre: Math.round(stockTotal),
+        pourcentage: pourcentageStock,
+        format: `${pourcentageStock}%`
+      },
+      details: {
+        totalIngredients: ingredients.length,
+        ingredientsDisponibles,
+        ingredientsEnRupture,
+        ingredientsFaibleStock,
+        stockTotal: Math.round(stockTotal),
+        stockMaximumTotal: Math.round(stockMaximumTotal)
+      }
+    };
+
+    res.status(200).json(statistiques);
+
+  } catch (error) {
+    console.error('Erreur lors du calcul des statistiques cuisine:', error);
+    res.status(500).json({
+      error: 'Erreur serveur lors du calcul des statistiques cuisine',
+      details: error.message
+    });
+  }
+};
+
 // Get stock movements for an ingredient
 exports.getStockMovements = async (req, res) => {
   const { ingredientId } = req.params;

@@ -1182,9 +1182,11 @@ exports.getTopPerformances = async (req, res) => {
       monthlyOccupation[monthName] = (monthlyOccupation[monthName] || 0) + 1;
     });
 
-    const bestMonth = Object.entries(monthlyOccupation).reduce((a, b) => 
-      monthlyOccupation[a[0]] > monthlyOccupation[b[0]] ? a : b
-    );
+
+    const bestMonth = Object.entries(monthlyOccupation).length > 0
+      ? Object.entries(monthlyOccupation).reduce((a, b) => monthlyOccupation[a[0]] > monthlyOccupation[b[0]] ? a : b)
+      : ['Aucun', 0];
+
 
     // Type de chambre le plus demandé
     const typeCounts = {};
@@ -1193,9 +1195,9 @@ exports.getTopPerformances = async (req, res) => {
       typeCounts[type] = (typeCounts[type] || 0) + 1;
     });
 
-    const mostRequestedType = Object.entries(typeCounts).reduce((a, b) => 
-      typeCounts[a[0]] > typeCounts[b[0]] ? a : b
-    );
+    const mostRequestedType = Object.entries(typeCounts).length > 0
+      ? Object.entries(typeCounts).reduce((a, b) => typeCounts[a[0]] > typeCounts[b[0]] ? a : b)
+      : ['Aucun', 0];
 
     // Source principale
     const sourceCounts = {};
@@ -1204,9 +1206,9 @@ exports.getTopPerformances = async (req, res) => {
       sourceCounts[source] = (sourceCounts[source] || 0) + 1;
     });
 
-    const mainSource = Object.entries(sourceCounts).reduce((a, b) => 
-      sourceCounts[a[0]] > sourceCounts[b[0]] ? a : b
-    );
+    const mainSource = Object.entries(sourceCounts).length > 0
+      ? Object.entries(sourceCounts).reduce((a, b) => sourceCounts[a[0]] > sourceCounts[b[0]] ? a : b)
+      : ['Inconnu', 0];
 
     // RevPAR moyen (Revenue Per Available Room)
     const totalRevenue = reservations.reduce((sum, r) => {

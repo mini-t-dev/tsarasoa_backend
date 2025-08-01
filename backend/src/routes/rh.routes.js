@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const rhController = require('../controllers/rh.controller');
 const bulletinPaieController = require('../controllers/bulletinPaieController');
+const dashboard = require('../controllers/dashboard.controller');
 
 
 // Employee Routes
@@ -48,5 +49,11 @@ router.get('/stats/:employeId', rhController.getEmployeStats);
 
 //HR overview
 router.get('/overview', rhController.getHROverview);
+
+// Statistiques
+router.get('/statistiques/employe/:employeId', rhController.getEmployeeStatistique);
+
+// Dashboard generale
+router.get('/notification', dashboard.getDashboardNotifications);
 
 module.exports = router; 

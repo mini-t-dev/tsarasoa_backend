@@ -104,11 +104,9 @@ module.exports = (sequelize, Sequelize) => {
       timestamps: true,
       hooks: {
         beforeCreate: (movement, options) => {
-          // Calculer automatiquement la valeur totale
           movement.totalValue = movement.quantity * movement.unitPrice;
         },
         beforeUpdate: (movement, options) => {
-          // Recalculer la valeur totale si quantity ou unitPrice change
           if (movement.changed("quantity") || movement.changed("unitPrice")) {
             movement.totalValue = movement.quantity * movement.unitPrice;
           }

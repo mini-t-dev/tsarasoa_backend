@@ -986,3 +986,87 @@ exports.getCongesEnAttente = async (req, res) => {
     });
   }
 };
+
+exports.getEmployeeStatistique = async (req, res) => {
+  try {
+    const { employeId } = req.params;
+    const currentDate = new Date();
+    const startMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+    const endMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+
+    // Congés ce mois
+    const conges = await Conge.count({
+      where: {
+        employe_id: employeId,
+        statut: 'approuve',
+        [Op.or]: [
+          {
+            date_debut: {
+              [Op.between]: [startMonth, endMonth]
+            }
+          },
+          {
+            date_fin: {
+              [Op.between]: [startMonth, endMonth]
+            }
+          }
+        ]
+      }
+    });
+
+    // Pointages ce mois
+    const pointages = await Pointage.findAll({
+      where: {
+        employe_id: employeId,
+        date: {
+          [Op.between]: [startMonth, endMonth]
+        }
+      }
+    });
+
+    // Calculs
+    const joursOuvrables = getBusinessDays(startMonth, endMonth);
+    const joursPresents = pointages.length;
+    const tauxPresence = joursOuvrables > 0 ? (joursPresents / joursOuvrables * 100).toFixed(2) : 0;
+    
+    let heuresTravail = 0;
+    let retards = 0;
+    const heureDebutNormale = '08:00:00';
+
+    pointages.forEach(p => {
+      if (p.heure_depart) {
+        const debut = new Date(`2000-01-01T${p.heure_arrivee}`);
+        const fin = new Date(`2000-01-01T${p.heure_depart}`);
+        heuresTravail += (fin - debut) / (1000 * 60 * 60);
+      }
+      if (p.heure_arrivee > heureDebutNormale) {
+        retards++;
+      }
+    });
+
+    res.json({
+      tauxPresence: parseFloat(tauxPresence),
+      nombreConges: conges,
+      heuresTravail: Math.round(heuresTravail * 100) / 100,
+      nombreRetards: retards
+    });
+
+  } catch (error) {
+    console.log(error)
+    res.status(500).json({ error: error.message });
+  }
+};
+
+function getBusinessDays(startDate, endDate) {
+  let count = 0;
+  const current = new Date(startDate);
+  
+  while (current <= endDate) {
+    const dayOfWeek = current.getDay();
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      count++;
+    }
+    current.setDate(current.getDate() + 1);
+  }
+  return count;
+}

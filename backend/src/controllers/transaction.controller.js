@@ -414,9 +414,9 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   // 4. Taux d’occupation
   const nuitées = await Reservation.findAll({
     where: {
-      statut: "confirmée",
-      date_debut: { [Op.gte]: dateStart },
-      date_fin: { [Op.lte]: dateEnd },
+      // statut: "confirmée",
+      // date_debut: { [Op.gte]: dateStart },
+      // date_fin: { [Op.lte]: dateEnd },
     },
     attributes: [
       [fn("SUM", literal("DATEDIFF(date_fin, date_debut)")), "total_nuitees"],
