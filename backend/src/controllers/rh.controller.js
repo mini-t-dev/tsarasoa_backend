@@ -1070,3 +1070,21 @@ function getBusinessDays(startDate, endDate) {
   }
   return count;
 }
+
+// Recherche employé (section :: Pointage (Module :: Réception))
+
+exports.searchEmploye = async (req, res) => {
+  try {
+    const { q } = req.query;
+    
+    if (!q || q.length < 2) {
+      return res.status(400).json({ message: 'Le terme de recherche doit contenir au moins 2 caractères' });
+    }
+
+    const employes = await Employe.search(q);
+    res.json(employes); // Bien retourner du JSON
+  } catch (error) {
+    console.error('Erreur lors de la recherche:', error);
+    res.status(500).json({ message: 'Erreur lors de la recherche' });
+  }
+};

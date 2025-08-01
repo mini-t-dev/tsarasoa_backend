@@ -8,6 +8,7 @@ const dashboard = require('../controllers/dashboard.controller');
 // Employee Routes
 router.post('/employes', rhController.createEmploye);
 router.get('/employes', rhController.getAllEmployes);
+router.get('/employes/search', rhController.searchEmploye);
 router.get('/employes/:id', rhController.getEmployeById);
 router.put('/employes/:id', rhController.updateEmploye);
 router.delete('/employes/:id', rhController.deleteEmploye);

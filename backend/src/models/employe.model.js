@@ -49,5 +49,20 @@ module.exports = (sequelize, Sequelize) => {
     underscored: true
   });
 
+  // Méthode de recherche statique
+  Employe.search = async function(searchTerm) {
+    const { Op } = Sequelize;
+    return this.findAll({
+      where: {
+        [Op.or]: [
+          { nom: { [Op.like]: `%${searchTerm}%` } },
+          { prenom: { [Op.like]: `%${searchTerm}%` } },
+          { poste: { [Op.like]: `%${searchTerm}%` } }
+        ]
+      },
+      include: ['pointages']
+    });
+  };
+
   return Employe;
 }; 
