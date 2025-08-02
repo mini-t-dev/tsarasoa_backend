@@ -20,4 +20,5 @@ router.get(
   "/get-caisses-dashboard",
   transactionController.getDashboardStatsFromCaisse
 );
+router.get("/get-ten-reservation", transactionController.getTenLastReservation);
 module.exports = router;
