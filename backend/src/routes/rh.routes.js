@@ -55,6 +55,6 @@ router.get('/overview', rhController.getHROverview);
 router.get('/statistiques/employe/:employeId', rhController.getEmployeeStatistique);
 
 // Dashboard generale
-router.get('/notification', dashboard.getDashboardNotifications);
+router.get('/notifications-generales', dashboard.getDashboardNotifications);
 
 module.exports = router; 
