@@ -298,6 +298,19 @@ exports.getTransactionStats = async (req, res) => {
   }
 };
 
+exports.getTenLastReservation = async (req, res) => {
+  try {
+    const reservation = await Reservation.findAll({
+      order: [["createdAt", "DESC"]],
+      limit: 10,
+    });
+    return res.status(200).json(reservation);
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json(error);
+  }
+};
+
 function getComptePaiement(mode_paiement) {
   switch (mode_paiement) {
     case "MVola":

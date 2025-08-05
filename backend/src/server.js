@@ -7,7 +7,22 @@ const { sequelize } = require("./models");
 
 // Load environment variables
 dotenv.config();
-
+const corsOption = {
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+    const allowedOrigins = [
+      "https://tsarasoa-lodge.vercel.app",
+      "http://localhost:5173",
+    ];
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by cors"));
+    }
+  },
+  credentials: true,
+  optionsSuccessStatus: 200,
+};
 // Initialize Express app
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -16,23 +31,11 @@ const PORT = process.env.PORT || 5000;
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.NODE_ENV === "development" 
+    origin: process.env.NODE_ENV === "development"
       ? true  // Autoriser toutes les origines en développement
       : [
-          "http://localhost:5173",
-          "http://localhost:3000",
-          "http://localhost:8080",
-          "https://localhost",
-          "http://localhost",
-          "capacitor://localhost",
-          "ionic://localhost",
-          "http://192.168.0.107:5173",
-          "http://192.168.0.107:3000",
-          "http://192.168.0.107:8080",
-          "https://192.168.0.107:5173",
-          "https://192.168.0.107:3000",
-          "https://192.168.0.107:8080"
-        ],
+          "*"
+        ].filter(Boolean),
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],

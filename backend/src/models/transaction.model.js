@@ -17,7 +17,7 @@ module.exports = (sequelize, Sequelize) => {
 
       module: {
         type: Sequelize.ENUM("rh", "cuisine", "chantier", "booking", "autres"),
-        allowNull: false,
+        allowNull: true,
       },
 
       montant: {
