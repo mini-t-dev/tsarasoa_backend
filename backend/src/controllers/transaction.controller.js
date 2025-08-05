@@ -5,7 +5,7 @@ const { Op } = require("sequelize");
 const { fn, col, literal } = require("sequelize");
 
 const Chambre = db.chambres;
-
+const Client = db.clients;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
 const Reservation = db.reservations;
@@ -298,13 +298,42 @@ exports.getTransactionStats = async (req, res) => {
   }
 };
 
+// exports.getTenLastReservation = async (req, res) => {
+//   try {
+//     const reservation = await Reservation.findAll({
+//       order: [["createdAt", "DESC"]],
+//       limit: 10,
+//     });
+//     return res.status(200).json(reservation);
+//   } catch (error) {
+//     console.log(error);
+//     return res.status(500).json(error);
+//   }
+// };
+
+// const { Reservation, Client, Chambre } = require("../models"); // adapte ce chemin si besoin
+
 exports.getTenLastReservation = async (req, res) => {
   try {
-    const reservation = await Reservation.findAll({
+    console.log("===============================================+++++++++>>>");
+    const reservations = await Reservation.findAll({
       order: [["createdAt", "DESC"]],
       limit: 10,
+      include: [
+        {
+          model: Client,
+          as: "client", // doit correspondre à l'alias défini dans l'association
+          // attributes: ["id", "nom", "prenom", "email"], // adapte selon ton modèle Client
+        },
+        {
+          model: Chambre,
+          as: "chambre", // pareil ici
+          // attributes: ["id", "numero", "type", "prix"], // adapte selon ton modèle Chambre
+        },
+      ],
     });
-    return res.status(200).json(reservation);
+
+    return res.status(200).json(reservations);
   } catch (error) {
     console.log(error);
     return res.status(500).json(error);
