@@ -22,8 +22,8 @@ const corsOption = {
         ].filter(Boolean)
       : [
           "http://localhost:5173",
-          "http://localhost:3000", 
           "http://127.0.0.1:5173",
+          "https://localhost",
           process.env.CORS_ORIGIN
         ].filter(Boolean);
 
@@ -164,7 +164,7 @@ const startServer = async () => {
       if (process.env.NODE_ENV === "development") {
         console.log("🔒 CORS configuré pour le développement");
         console.log("   - http://localhost:5173 (Vite)");
-        console.log("   - http://localhost:3000 (React)");
+        // console.log("   - http://localhost:3000 (React)");
       } else {
         console.log("🔒 CORS configuré pour la production");
         console.log("   - https://tsarasoa-lodge.vercel.app");
