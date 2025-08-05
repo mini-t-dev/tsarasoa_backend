@@ -7,22 +7,22 @@ const { sequelize } = require("./models");
 
 // Load environment variables
 dotenv.config();
-const corsOption = {
-  origin: function (origin, callback) {
-    if (!origin) return callback(null, true);
-    const allowedOrigins = [
-      "https://tsarasoa-lodge.vercel.app",
-      "http://localhost:5173",
-    ];
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by cors"));
-    }
-  },
-  credentials: true,
-  optionsSuccessStatus: 200,
-};
+// const corsOption = {
+//   origin: function (origin, callback) {
+//     if (!origin) return callback(null, true);
+//     const allowedOrigins = [
+//       "https://tsarasoa-lodge.vercel.app",
+//       "http://localhost:5173",
+//     ];
+//     if (allowedOrigins.indexOf(origin) !== -1) {
+//       callback(null, true);
+//     } else {
+//       callback(new Error("Not allowed by cors"));
+//     }
+//   },
+//   credentials: true,
+//   optionsSuccessStatus: 200,
+// };
 // Initialize Express app
 const app = express();
 const PORT = process.env.PORT || 5000;
