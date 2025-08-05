@@ -16,8 +16,28 @@ const PORT = process.env.PORT || 5000;
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    origin: process.env.NODE_ENV === "development" 
+      ? true  // Autoriser toutes les origines en développement
+      : [
+          "http://localhost:5173",
+          "http://localhost:3000",
+          "http://localhost:8080",
+          "https://localhost",
+          "http://localhost",
+          "capacitor://localhost",
+          "ionic://localhost",
+          "http://192.168.0.107:5173",
+          "http://192.168.0.107:3000",
+          "http://192.168.0.107:8080",
+          "https://192.168.0.107:5173",
+          "https://192.168.0.107:3000",
+          "https://192.168.0.107:8080"
+        ],
     credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+    exposedHeaders: ["Content-Range", "X-Content-Range"],
+    maxAge: 86400 // 24 heures
   })
 );
 app.use(morgan("dev"));
@@ -59,18 +79,31 @@ app.use((err, req, res, next) => {
 // Start server
 const startServer = async () => {
   try {
-    // Sync database
+    // Désactiver les contraintes de clé étrangère pour permettre la recréation
+    if (process.env.NODE_ENV === "development") {
+      await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
+    }
+
+    // Sync database - force: true pour recréer toutes les tables
     await sequelize.sync({
-      alter: process.env.NODE_ENV === "development",
+    
+      alter: false,
     });
-    console.log("Database synced successfully");
+
+    // Réactiver les contraintes de clé étrangère
+    if (process.env.NODE_ENV === "development") {
+      await sequelize.query('SET FOREIGN_KEY_CHECKS = 1;');
+    }
+
+    console.log("✅ Base de données synchronisée avec succès");
 
     // Start the server
     app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+      console.log("🎉 Serveur prêt !");
+      console.log("💡 Pour arrêter le serveur, appuyez sur Ctrl+C");
     });
   } catch (error) {
-    console.error("Unable to start server:", error);
+    console.error("❌ Erreur lors du démarrage du serveur:", error);
     process.exit(1);
   }
 };

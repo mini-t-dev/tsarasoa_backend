@@ -1,13 +1,13 @@
 module.exports = (sequelize, Sequelize) => {
   const ProjectMaterial = sequelize.define('projectMaterial', {
     id: {
-      type: Sequelize.UUID,
-      defaultValue: Sequelize.UUIDV4,
+      type: Sequelize.INTEGER,
       primaryKey: true,
+      autoIncrement: true,
       allowNull: false
     },
     projectId: {
-      type: Sequelize.UUID,
+      type: Sequelize.INTEGER,
       allowNull: false,
       references: {
         model: 'projet_chantiers',
@@ -16,7 +16,7 @@ module.exports = (sequelize, Sequelize) => {
       onDelete: 'CASCADE'
     },
     materialId: {
-      type: Sequelize.UUID,
+      type: Sequelize.INTEGER,
       allowNull: false,
       references: {
         model: 'materiaux',

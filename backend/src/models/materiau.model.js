@@ -1,9 +1,9 @@
 module.exports = (sequelize, Sequelize) => {
   const Materiau = sequelize.define('materiau', {
     id: {
-      type: Sequelize.UUID,
-      defaultValue: Sequelize.UUIDV4,
+      type: Sequelize.INTEGER,
       primaryKey: true,
+      autoIncrement: true,
       allowNull: false
     },
     name: {
