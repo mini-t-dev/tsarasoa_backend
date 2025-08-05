@@ -18,12 +18,12 @@ const corsOption = {
     const allowedOrigins = process.env.NODE_ENV === "production" 
       ? [
           "https://tsarasoa-lodge.vercel.app",
-          process.env.CORS_ORIGIN 
+          process.env.CORS_ORIGIN // Pour d'autres domaines en production si nécessaire
         ].filter(Boolean)
       : [
           "http://localhost:5173",
+          "http://localhost:3000", 
           "http://127.0.0.1:5173",
-          "https://localhost",
           process.env.CORS_ORIGIN
         ].filter(Boolean);
 
@@ -132,29 +132,42 @@ const startServer = async () => {
   try {
     console.log(`🚀 Démarrage du serveur en mode ${process.env.NODE_ENV || "development"}`);
     
+    // Test de connexion à la base de données
+    await sequelize.authenticate();
+    console.log("🔗 Connexion à la base de données établie avec succès");
+    
     // Gestion de la base de données selon l'environnement
     if (process.env.NODE_ENV === "development") {
-      // Désactiver les contraintes de clé étrangère pour le développement
-      await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
-      console.log("🔧 Contraintes de clé étrangère désactivées");
+      try {
+        // Désactiver les contraintes de clé étrangère pour le développement
+        await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
+        console.log("🔧 Contraintes de clé étrangère désactivées");
+      } catch (error) {
+        console.log("⚠️ Impossible de désactiver les contraintes FK (normal si pas MySQL)");
+      }
     }
 
     // Sync database
+    console.log("🔄 Synchronisation de la base de données...");
     await sequelize.sync({
       alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
       force: false // Ne jamais utiliser force: true en production
     });
 
     if (process.env.NODE_ENV === "development") {
-      // Réactiver les contraintes de clé étrangère
-      await sequelize.query('SET FOREIGN_KEY_CHECKS = 1;');
-      console.log("🔧 Contraintes de clé étrangère réactivées");
+      try {
+        // Réactiver les contraintes de clé étrangère
+        await sequelize.query('SET FOREIGN_KEY_CHECKS = 1;');
+        console.log("🔧 Contraintes de clé étrangère réactivées");
+      } catch (error) {
+        console.log("⚠️ Impossible de réactiver les contraintes FK (normal si pas MySQL)");
+      }
     }
 
     console.log("✅ Base de données synchronisée avec succès");
 
     // Start the server
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, '0.0.0.0', () => {
       console.log("🎉 Serveur prêt !");
       console.log(`🌍 Serveur accessible sur http://localhost:${PORT}`);
       console.log(`📱 API prête pour les applications web et mobile`);
@@ -164,29 +177,55 @@ const startServer = async () => {
       if (process.env.NODE_ENV === "development") {
         console.log("🔒 CORS configuré pour le développement");
         console.log("   - http://localhost:5173 (Vite)");
-        // console.log("   - http://localhost:3000 (React)");
+        console.log("   - http://127.0.0.1:5173");
       } else {
         console.log("🔒 CORS configuré pour la production");
         console.log("   - https://tsarasoa-lodge.vercel.app");
       }
+      
+      console.log("📊 Variables d'environnement:");
+      console.log(`   - NODE_ENV: ${process.env.NODE_ENV || "development"}`);
+      console.log(`   - PORT: ${PORT}`);
+      console.log(`   - CORS_ORIGIN: ${process.env.CORS_ORIGIN || "non défini"}`);
     });
+
+    // Gestion propre de l'arrêt du serveur
+    const gracefulShutdown = async (signal) => {
+      console.log(`\n🛑 Signal ${signal} reçu. Arrêt du serveur...`);
+      
+      server.close(async () => {
+        console.log('📡 Serveur HTTP fermé');
+        
+        try {
+          await sequelize.close();
+          console.log('🗄️ Connexion base de données fermée');
+          console.log('✅ Arrêt propre du serveur terminé');
+          process.exit(0);
+        } catch (error) {
+          console.error('❌ Erreur lors de la fermeture:', error);
+          process.exit(1);
+        }
+      });
+      
+      // Force l'arrêt après 10 secondes
+      setTimeout(() => {
+        console.log('⏰ Timeout: Arrêt forcé du serveur');
+        process.exit(1);
+      }, 10000);
+    };
+
+    // Gestion des signaux d'arrêt
+    process.removeAllListeners('SIGTERM');
+    process.removeAllListeners('SIGINT');
+    
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
   } catch (error) {
     console.error("❌ Erreur lors du démarrage du serveur:", error);
+    console.error("Stack:", error.stack);
     process.exit(1);
   }
 };
-
-// Gestion propre de l'arrêt du serveur
-process.on('SIGTERM', async () => {
-  console.log('🛑 Arrêt du serveur...');
-  await sequelize.close();
-  process.exit(0);
-});
-
-process.on('SIGINT', async () => {
-  console.log('🛑 Arrêt du serveur...');
-  await sequelize.close();
-  process.exit(0);
-});
 
 startServer();
