@@ -3,13 +3,13 @@ module.exports = (sequelize, Sequelize) => {
     "materialMovement",
     {
       id: {
-        type: Sequelize.UUID,
-        defaultValue: Sequelize.UUIDV4,
+        type: Sequelize.INTEGER,
         primaryKey: true,
+        autoIncrement: true,
         allowNull: false,
       },
       materialId: {
-        type: Sequelize.UUID,
+        type: Sequelize.INTEGER,
         allowNull: false,
         onUpdate: "CASCADE",
         onDelete: "RESTRICT",
@@ -43,7 +43,7 @@ module.exports = (sequelize, Sequelize) => {
         },
       },
       projectId: {
-        type: Sequelize.UUID,
+        type: Sequelize.INTEGER,
         allowNull: true,
         onUpdate: "CASCADE",
         onDelete: "SET NULL",

@@ -5,7 +5,7 @@ const { Op } = require("sequelize");
 const { fn, col, literal } = require("sequelize");
 
 const Chambre = db.chambres;
-
+const Client = db.clients;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
 const Reservation = db.reservations;
@@ -298,13 +298,42 @@ exports.getTransactionStats = async (req, res) => {
   }
 };
 
+// exports.getTenLastReservation = async (req, res) => {
+//   try {
+//     const reservation = await Reservation.findAll({
+//       order: [["createdAt", "DESC"]],
+//       limit: 10,
+//     });
+//     return res.status(200).json(reservation);
+//   } catch (error) {
+//     console.log(error);
+//     return res.status(500).json(error);
+//   }
+// };
+
+// const { Reservation, Client, Chambre } = require("../models"); // adapte ce chemin si besoin
+
 exports.getTenLastReservation = async (req, res) => {
   try {
-    const reservation = await Reservation.findAll({
+    console.log("===============================================+++++++++>>>");
+    const reservations = await Reservation.findAll({
       order: [["createdAt", "DESC"]],
       limit: 10,
+      include: [
+        {
+          model: Client,
+          as: "client", // doit correspondre à l'alias défini dans l'association
+          // attributes: ["id", "nom", "prenom", "email"], // adapte selon ton modèle Client
+        },
+        {
+          model: Chambre,
+          as: "chambre", // pareil ici
+          // attributes: ["id", "numero", "type", "prix"], // adapte selon ton modèle Chambre
+        },
+      ],
     });
-    return res.status(200).json(reservation);
+
+    return res.status(200).json(reservations);
   } catch (error) {
     console.log(error);
     return res.status(500).json(error);
@@ -503,34 +532,65 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   };
 };
 
+// exports.getDashboardStatsFromCaisse = async (req, res) => {
+//   try {
+//     const { annee, mois } = req.query;
+
+//     if (!annee) {
+//       return res
+//         .status(400)
+//         .json({ error: "Le paramètre 'annee' est requis." });
+//     }
+
+//     const year = parseInt(annee);
+//     const month = mois ? parseInt(mois) : null;
+
+//     // Construction du filtre de date
+//     let dateStart, dateEnd;
+//     if (year && month) {
+//       dateStart = new Date(year, month - 1, 1);
+//       dateEnd = new Date(year, month, 1);
+//     } else {
+//       dateStart = new Date(year, 0, 1);
+//       dateEnd = new Date(year + 1, 0, 1);
+//     }
+//     const dateFilter = {
+//       date_transaction: {
+//         [Op.gte]: dateStart,
+//         [Op.lt]: dateEnd,
+//       },
+//     };
+//     const totalEntree = await Transaction.sum("montant", {
+//       where: { type: "entree", ...dateFilter },
+//     });
+
+//     const totalSortie = await Transaction.sum("montant", {
+//       where: { type: "sortie", ...dateFilter },
+//     });
+
+//     return res
+//       .status(200)
+//       .json({ totalEntree: totalEntree || 0, totalSortie: totalSortie || 0 });
+//   } catch (error) {
+//     console.log(error);
+//     return res.status(500).json(error);
+//   }
+// };
+
 exports.getDashboardStatsFromCaisse = async (req, res) => {
   try {
-    const { annee, mois } = req.query;
+    // Déterminer le début et la fin de la journée actuelle
+    const today = new Date();
+    const startOfDay = new Date(today.setHours(0, 0, 0, 0));
+    const endOfDay = new Date(today.setHours(23, 59, 59, 999));
 
-    if (!annee) {
-      return res
-        .status(400)
-        .json({ error: "Le paramètre 'annee' est requis." });
-    }
-
-    const year = parseInt(annee);
-    const month = mois ? parseInt(mois) : null;
-
-    // Construction du filtre de date
-    let dateStart, dateEnd;
-    if (year && month) {
-      dateStart = new Date(year, month - 1, 1);
-      dateEnd = new Date(year, month, 1);
-    } else {
-      dateStart = new Date(year, 0, 1);
-      dateEnd = new Date(year + 1, 0, 1);
-    }
     const dateFilter = {
       date_transaction: {
-        [Op.gte]: dateStart,
-        [Op.lt]: dateEnd,
+        [Op.gte]: startOfDay,
+        [Op.lte]: endOfDay,
       },
     };
+
     const totalEntree = await Transaction.sum("montant", {
       where: { type: "entree", ...dateFilter },
     });
@@ -539,12 +599,13 @@ exports.getDashboardStatsFromCaisse = async (req, res) => {
       where: { type: "sortie", ...dateFilter },
     });
 
-    return res
-      .status(200)
-      .json({ totalEntree: totalEntree || 0, totalSortie: totalSortie || 0 });
+    return res.status(200).json({
+      totalEntree: totalEntree || 0,
+      totalSortie: totalSortie || 0,
+    });
   } catch (error) {
     console.log(error);
-    return res.status(500).json(error);
+    return res.status(500).json({ error: "Erreur serveur" });
   }
 };
 
