@@ -93,7 +93,6 @@ exports.createMaterial = async (req, res) => {
       status,
     } = req.body;
 
-    // Validation des champs requis
     if (!name || !category || !unit || !supplier) {
       return res.status(400).json({
         message:
@@ -101,8 +100,12 @@ exports.createMaterial = async (req, res) => {
       });
     }
 
-    // Créer le matériau
+    const generateId = () => {
+      return Date.now() + Math.floor(Math.random() * 1000);
+    };
+
     const material = await Material.create({
+      id: generateId(),
       name,
       category,
       unit,
