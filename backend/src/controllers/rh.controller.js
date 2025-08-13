@@ -82,9 +82,6 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
         required: false, 
         attributes: ['id', 'date', 'heure_arrivee', 'heure_depart', 'commentaire']
       }],
-      where: {
-        statut: 'actif'
-      },
       order: [['nom', 'ASC'], ['prenom', 'ASC']]
     });
 

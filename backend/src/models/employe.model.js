@@ -28,6 +28,9 @@ module.exports = (sequelize, Sequelize) => {
         isEmail: true
       }
     },
+    horaires: {
+      type: Sequelize.STRING
+    },
     poste: {
       type: Sequelize.STRING,
       allowNull: false
