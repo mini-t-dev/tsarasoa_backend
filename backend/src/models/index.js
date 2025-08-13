@@ -70,11 +70,15 @@ db.MaintenanceRecord = require("./tools-maintenantce.model.js")(
 );
 
 db.budget = require("./budget.model.js")(sequelize, Sequelize);
+db.restriction = require("./restriction.model.js")(sequelize, Sequelize);
 
-db.Activite = require('./activite.model.js')(sequelize, Sequelize);
-db.TypeActivite = require('./typeActivite.model.js')(sequelize, Sequelize);
-db.ReservationActivite = require('./reservationActivite.model.js')(sequelize, Sequelize);
-db.Calendrier = require('./calendrier.model.js')(sequelize, Sequelize);
+db.Activite = require("./activite.model.js")(sequelize, Sequelize);
+db.TypeActivite = require("./typeActivite.model.js")(sequelize, Sequelize);
+db.ReservationActivite = require("./reservationActivite.model.js")(
+  sequelize,
+  Sequelize
+);
+db.Calendrier = require("./calendrier.model.js")(sequelize, Sequelize);
 
 // Define associations
 // Utilisateurs - DemandesStock
@@ -335,56 +339,70 @@ db.MaintenanceRecord.belongsTo(db.Tool, {
   onDelete: "CASCADE",
 });
 
-
-  // Relations Activite <-> TypeActivite
+// Relations Activite <-> TypeActivite
 db.Activite.hasMany(db.TypeActivite, {
-  foreignKey: 'activite_id',
-  as: 'types',
-  onDelete: 'CASCADE'
+  foreignKey: "activite_id",
+  as: "types",
+  onDelete: "CASCADE",
 });
 
 db.TypeActivite.belongsTo(db.Activite, {
-  foreignKey: 'activite_id',
-  as: 'activite'
+  foreignKey: "activite_id",
+  as: "activite",
 });
 
 // Relations Reservation <-> ReservationActivite
 db.reservations.hasMany(db.ReservationActivite, {
-  foreignKey: 'reservation_id',
-  as: 'activites',
-  onDelete: 'CASCADE'
+  foreignKey: "reservation_id",
+  as: "activites",
+  onDelete: "CASCADE",
 });
 
 db.ReservationActivite.belongsTo(db.reservations, {
-  foreignKey: 'reservation_id',
-  as: 'reservation'
+  foreignKey: "reservation_id",
+  as: "reservation",
 });
 
 // Relations TypeActivite <-> ReservationActivite
 db.TypeActivite.hasMany(db.ReservationActivite, {
-  foreignKey: 'type_activite_id',
-  as: 'reservationActivites',
-  onDelete: 'CASCADE'
+  foreignKey: "type_activite_id",
+  as: "reservationActivites",
+  onDelete: "CASCADE",
 });
 
 db.ReservationActivite.belongsTo(db.TypeActivite, {
-  foreignKey: 'type_activite_id',
-  as: 'typeActivite'
+  foreignKey: "type_activite_id",
+  as: "typeActivite",
 });
 
 // Relations Many-to-Many via la table pivot
 db.reservations.belongsToMany(db.TypeActivite, {
   through: db.ReservationActivite,
-  foreignKey: 'reservation_id',
-  otherKey: 'type_activite_id',
-  as: 'typesActivites'
+  foreignKey: "reservation_id",
+  otherKey: "type_activite_id",
+  as: "typesActivites",
 });
 
 db.TypeActivite.belongsToMany(db.reservations, {
   through: db.ReservationActivite,
-  foreignKey: 'type_activite_id',
-  otherKey: 'reservation_id',
-  as: 'reservations'
+  foreignKey: "type_activite_id",
+  otherKey: "reservation_id",
+  as: "reservations",
+});
+// Assumons que tu as déjà importé tes modèles
+
+// Relation 1 : une réservation peut avoir plusieurs restrictions
+db.reservations.hasMany(db.restriction, {
+  foreignKey: "reservationId",
+  as: "restrictions",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
 });
 
-module.exports = db; 
+// Relation 2 : chaque restriction appartient à une réservation
+db.restriction.belongsTo(db.reservations, {
+  foreignKey: "reservationId",
+  as: "reservation",
+});
+
+module.exports = db;
