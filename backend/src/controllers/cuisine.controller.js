@@ -175,11 +175,12 @@ exports.recordStockMovement = async (req, res) => {
       return movement;
     });
     let description = `Type:${type}\n\n Description :${motif}`;
-    // const transaction = await db.transaction.create({
-    //   type,
-    //   montant: parseInt(quantite) * parseFloat(prix_unitaire),
-    //   description: description || "Aucun",
-    // });
+    const transaction = await db.transaction.create({
+      type,
+      montant: parseFloat(quantite) * parseFloat(prix_unitaire),
+      description: description || "Aucun",
+      module: "cuisine",
+    });
 
     res.status(201).json({
       message: "Mouvement de stock enregistré avec succès",
@@ -235,7 +236,7 @@ exports.getStatistiquesCuisine = async (req, res) => {
   try {
     // Récupérer tous les ingrédients
     const ingredients = await Ingredient.findAll({
-      attributes: ['stock_actuel', 'stock_minimum', 'stock_maximum', 'statut']
+      attributes: ["stock_actuel", "stock_minimum", "stock_maximum", "statut"],
     });
 
     if (!ingredients || ingredients.length === 0) {
@@ -243,8 +244,8 @@ exports.getStatistiquesCuisine = async (req, res) => {
         stock: {
           nombre: 0,
           pourcentage: 0,
-          format: "0%"
-        }
+          format: "0%",
+        },
       });
     }
 
@@ -255,7 +256,7 @@ exports.getStatistiquesCuisine = async (req, res) => {
     let ingredientsEnRupture = 0;
     let ingredientsFaibleStock = 0;
 
-    ingredients.forEach(ingredient => {
+    ingredients.forEach((ingredient) => {
       const stockActuel = parseFloat(ingredient.stock_actuel) || 0;
       const stockMinimum = parseFloat(ingredient.stock_minimum) || 0;
       const stockMaximum = parseFloat(ingredient.stock_maximum) || 0;
@@ -264,10 +265,10 @@ exports.getStatistiquesCuisine = async (req, res) => {
       stockMaximumTotal += stockMaximum;
 
       // Compter les statuts
-      if (ingredient.statut === 'disponible' && stockActuel > 0) {
+      if (ingredient.statut === "disponible" && stockActuel > 0) {
         ingredientsDisponibles++;
       }
-      
+
       if (stockActuel === 0) {
         ingredientsEnRupture++;
       } else if (stockActuel <= stockMinimum) {
@@ -276,16 +277,17 @@ exports.getStatistiquesCuisine = async (req, res) => {
     });
 
     // Calculer le pourcentage de stock global
-    const pourcentageStock = stockMaximumTotal > 0 
-      ? Math.round((stockTotal / stockMaximumTotal) * 100) 
-      : 0;
+    const pourcentageStock =
+      stockMaximumTotal > 0
+        ? Math.round((stockTotal / stockMaximumTotal) * 100)
+        : 0;
 
     // Statistiques détaillées
     const statistiques = {
       stock: {
         nombre: Math.round(stockTotal),
         pourcentage: pourcentageStock,
-        format: `${pourcentageStock}%`
+        format: `${pourcentageStock}%`,
       },
       details: {
         totalIngredients: ingredients.length,
@@ -293,17 +295,16 @@ exports.getStatistiquesCuisine = async (req, res) => {
         ingredientsEnRupture,
         ingredientsFaibleStock,
         stockTotal: Math.round(stockTotal),
-        stockMaximumTotal: Math.round(stockMaximumTotal)
-      }
+        stockMaximumTotal: Math.round(stockMaximumTotal),
+      },
     };
 
     res.status(200).json(statistiques);
-
   } catch (error) {
-    console.error('Erreur lors du calcul des statistiques cuisine:', error);
+    console.error("Erreur lors du calcul des statistiques cuisine:", error);
     res.status(500).json({
-      error: 'Erreur serveur lors du calcul des statistiques cuisine',
-      details: error.message
+      error: "Erreur serveur lors du calcul des statistiques cuisine",
+      details: error.message,
     });
   }
 };

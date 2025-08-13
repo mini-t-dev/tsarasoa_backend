@@ -369,12 +369,22 @@ exports.createMovement = async (req, res) => {
     const movement = await MaterialMovement.create(movementData);
 
     // creation du transaction correspondant
-    let description = `Type:${type}\n\n Description :${notes}`;
+    // let description = `Type:${type}\n\n Description :${notes}`;
+    // const transaction = await db.transaction.create({
+    //   type,
+    //   montant: parseInt(quantity) * parseFloat(unitPrice),
+    //   description: description || "Aucun",
+    // });
+    const mouvementType = type === "entry" ? "Entrée" : "Sortie";
+
+    let description = `Type:${mouvementType}\n\n Description : ${mouvementType} de ${quantity}${materiau.unit} de ${materiau.name} en raison de ${reason}`;
     const transaction = await db.transaction.create({
-      type,
-      montant: parseInt(quantity) * parseFloat(unitPrice),
+      type: type == "entry" ? "entree" : "sortie",
+      montant: parseFloat(quantity) * parseFloat(unitPrice),
       description: description || "Aucun",
+      module: "chantier",
     });
+
     // Mettre à jour le stock du matériau
     let newStock;
     switch (type) {
