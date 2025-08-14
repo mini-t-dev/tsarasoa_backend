@@ -105,5 +105,7 @@ router.get("/dashboard", cuisineController.getDashboardData);
 // -------------- Restrictions Routes --------------
 router.post("/restrictions", cuisineController.createRestriction);
 router.get("/restrictions", cuisineController.findAllRestrictions);
+router.put("/restrictions/:id", cuisineController.updateRestriction);
+router.delete("/restrictions/:id", cuisineController.deleteRestriction);
 
 module.exports = router;

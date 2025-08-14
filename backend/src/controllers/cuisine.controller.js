@@ -73,6 +73,54 @@ exports.findAllRestrictions = async (req, res) => {
   }
 };
 
+exports.deleteRestriction = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const deletedRestriction = await Restriction.destroy({
+      where: { id },
+    });
+
+    if (deletedRestriction === 0) {
+      return res
+        .status(404)
+        .json({ message: `Restriction avec ID=${id} non trouvée` });
+    }
+
+    res.status(200).json({ message: "Restriction supprimée avec succès" });
+  } catch (error) {
+    res.status(500).json({
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la suppression de la restriction ID=${id}`,
+    });
+  }
+};
+
+exports.updateRestriction = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [updated] = await Restriction.update(req.body, {
+      where: { id },
+    });
+
+    if (updated === 0) {
+      return res
+        .status(404)
+        .json({ message: `Restriction avec ID=${id} non trouvée` });
+    }
+
+    res.status(200).json({ message: "Restriction mise à jour avec succès" });
+  } catch (error) {
+    res.status(500).json({
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la mise à jour de la restriction ID=${id}`,
+    });
+  }
+};
+
 // Créer un nouvel ingrédient
 exports.createIngredient = async (req, res) => {
   try {
