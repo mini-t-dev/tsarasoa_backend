@@ -6,8 +6,72 @@ const Recipe = db.recipe;
 const RecipeIngredient = db.recipeIngredient;
 const SupplyPlan = db.SupplyPlan;
 const SupplyPlanItem = db.SupplyPlanItem;
+const Restriction = db.restriction;
+const Reservation = db.reservations;
 const { Op } = db.Sequelize;
 const sequelize = db.sequelize;
+
+//creer une restriction
+exports.createRestriction = async (req, res) => {
+  try {
+    const newRestriction = await Restriction.create(req.body);
+    res.status(201).json(newRestriction);
+  } catch (error) {
+    res.status(500).json({
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la création de la restriction",
+    });
+  }
+};
+
+//get tout les restriction
+exports.findAllRestrictions = async (req, res) => {
+  try {
+    const restrictions = await Restriction.findAll({
+      include: [
+        {
+          model: Reservation,
+          as: "reservation",
+          attributes: [
+            "id",
+            "client_id",
+            "chambre_id",
+            "date_debut",
+            "date_fin",
+            "statut",
+            "source",
+          ],
+          include: [
+            {
+              model: db.clients,
+              as: "client",
+              attributes: ["id", "nom", "prenom", "mail", "telephone"],
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = restrictions.map((restriction) => ({
+      id: restriction.id,
+      reservationId: restriction.reservation.id,
+      reservationNumber: restriction.reservation.chambre_id,
+      guestName: restriction.reservation.client.nom,
+      customType: restriction.customType,
+      notes: restriction.notes,
+    }));
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.log("erreur lors de ", error);
+    res.status(500).json({
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la récupération des restrictions",
+    });
+  }
+};
 
 // Créer un nouvel ingrédient
 exports.createIngredient = async (req, res) => {

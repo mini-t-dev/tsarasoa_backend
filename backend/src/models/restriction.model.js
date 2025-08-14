@@ -3,11 +3,11 @@ const db = require(".");
 
 module.exports = (sequelize, Sequelize) => {
   const Restriction = sequelize.define("Restriction", {
-    cystomType: {
+    customType: {
       type: DataTypes.STRING,
       allowNull: false,
     },
-    note: {
+    notes: {
       type: DataTypes.STRING,
       allowNull: true,
     },
@@ -15,7 +15,7 @@ module.exports = (sequelize, Sequelize) => {
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
-        model: "Reservations", // nom exact du modèle de réservation
+        model: "reservations",
         key: "id",
       },
       onUpdate: "CASCADE",
