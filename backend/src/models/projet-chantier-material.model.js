@@ -1,10 +1,13 @@
+const { DataTypes } = require("sequelize");
+
 module.exports = (sequelize, Sequelize) => {
   const ProjectMaterial = sequelize.define('projectMaterial', {
     id: {
-      type: Sequelize.INTEGER,
+      type: DataTypes.UUID,
       primaryKey: true,
-      autoIncrement: true,
-      allowNull: false
+      // autoIncrement: true,
+      allowNull: false,
+      defaultValue:DataTypes.UUIDV4
     },
     projectId: {
       type: Sequelize.INTEGER,
