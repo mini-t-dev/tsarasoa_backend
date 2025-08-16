@@ -154,10 +154,23 @@ exports.findAllMaterials = async (req, res) => {
     }
 
     const materials = await Material.findAndCountAll({
-      where: whereConditions,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
-      order: [["lastUpdated", "DESC"]],
+      include: [
+        {
+          model: db.projectMaterial,
+          as: "project_materials", 
+          attributes: ["projectId", "quantityAllocated", "quantityUsed", "unitPrice"],
+          required: false,
+          include: [
+            {
+              model: db.projetsChantier,
+              as: "projet_chantier", 
+              attributes: ["id", "name", "status"],
+              required: false,
+            },
+          ],
+        },
+      ],
+      order: [["updatedAt", "DESC"]], 
     });
 
     res.status(200).json({
@@ -178,7 +191,6 @@ exports.findAllMaterials = async (req, res) => {
     });
   }
 };
-
 // Récupérer un matériau par ID
 exports.findOneMaterial = async (req, res) => {
   try {
