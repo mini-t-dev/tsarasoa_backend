@@ -1134,7 +1134,7 @@ exports.getKPIs = async (req, res) => {
       },
       {
         title: "Revenus totaux",
-        value: `€ ${totalRevenue.toLocaleString()}`,
+        value: `Ar ${totalRevenue.toLocaleString()}`,
         change: `${revenueChange >= 0 ? "+" : ""}${revenueChange.toFixed(1)}%`,
         trend: revenueChange >= 0 ? "up" : "down",
         icon: "DollarSign",
@@ -1319,7 +1319,7 @@ exports.getTopPerformances = async (req, res) => {
       },
       {
         label: "RevPAR moyen",
-        value: `${revPAR.toFixed(0)}€`,
+        value: `${revPAR.toFixed(0)} Ar`,
         color: "yellow-300",
       },
     ];

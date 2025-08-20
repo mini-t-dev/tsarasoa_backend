@@ -157,20 +157,25 @@ exports.findAllMaterials = async (req, res) => {
       include: [
         {
           model: db.projectMaterial,
-          as: "project_materials", 
-          attributes: ["projectId", "quantityAllocated", "quantityUsed", "unitPrice"],
+          as: "project_materials",
+          attributes: [
+            "projectId",
+            "quantityAllocated",
+            "quantityUsed",
+            "unitPrice",
+          ],
           required: false,
           include: [
             {
               model: db.projetsChantier,
-              as: "projet_chantier", 
+              as: "projet_chantier",
               attributes: ["id", "name", "status"],
               required: false,
             },
           ],
         },
       ],
-      order: [["updatedAt", "DESC"]], 
+      order: [["updatedAt", "DESC"]],
     });
 
     res.status(200).json({
@@ -361,6 +366,12 @@ exports.createMovement = async (req, res) => {
         message: `Stock insuffisant. Stock actuel: ${materiau.currentStock}, Quantité demandée: ${quantity}`,
       });
     }
+
+    console.log(
+      quantity,
+      unitPrice,
+      parseInt(quantity) * parseFloat(unitPrice)
+    );
 
     // Créer le mouvement
     const movementData = {
