@@ -9,7 +9,7 @@ exports.create = async (req, res) => {
     const newChambre = await Chambre.create(req.body);
     res.status(201).json(newChambre);
   } catch (error) {
-    console.log("erreur", error)
+    console.log("erreur", error);
     res.status(500).json({
       message:
         error.message ||
@@ -37,94 +37,97 @@ exports.findChambresLibres = async (req, res) => {
     const { dateDebut, dateFin, reservationId } = req.body;
 
     console.log({ test: req.query, body: req.body });
-    
+
     // Validation des paramètres
     if (!dateDebut || !dateFin) {
       return res.status(400).json({
-        message: 'Les paramètres dateDebut et dateFin sont requis'
+        message: "Les paramètres dateDebut et dateFin sont requis",
       });
     }
 
     // Validation du format des dates
     const debut = new Date(dateDebut);
     const fin = new Date(dateFin);
-    
+
     if (isNaN(debut.getTime()) || isNaN(fin.getTime())) {
       return res.status(400).json({
-        message: 'Format de date invalide. Utilisez le format YYYY-MM-DD'
+        message: "Format de date invalide. Utilisez le format YYYY-MM-DD",
       });
     }
 
     if (debut >= fin) {
       return res.status(400).json({
-        message: 'La date de début doit être antérieure à la date de fin'
+        message: "La date de début doit être antérieure à la date de fin",
       });
     }
 
     // Construire la condition WHERE pour exclure la réservation en cours de modification
     const whereCondition = {
       statut: {
-        [Op.in]: ['confirmée', 'en_attente'] // Exclure les réservations annulées
+        [Op.in]: ["confirme", "en_attente"], // Exclure les réservations annulées
       },
       [Op.or]: [
         // Réservation commence pendant la période
         {
           date_debut: {
-            [Op.between]: [dateDebut, dateFin]
-          }
+            [Op.between]: [dateDebut, dateFin],
+          },
         },
         // Réservation finit pendant la période
         {
           date_fin: {
-            [Op.between]: [dateDebut, dateFin]
-          }
+            [Op.between]: [dateDebut, dateFin],
+          },
         },
         // Réservation englobe complètement la période
         {
           [Op.and]: [
             {
               date_debut: {
-                [Op.lte]: dateDebut
-              }
+                [Op.lte]: dateDebut,
+              },
             },
             {
               date_fin: {
-                [Op.gte]: dateFin
-              }
-            }
-          ]
-        }
-      ]
+                [Op.gte]: dateFin,
+              },
+            },
+          ],
+        },
+      ],
     };
 
     // Si on modifie une réservation existante, l'exclure de la recherche
     if (reservationId) {
       whereCondition.id = {
-        [Op.ne]: reservationId
+        [Op.ne]: reservationId,
       };
     }
 
     // Trouver les chambres qui ont des réservations qui se chevauchent avec la période demandée
     const chambresOccupees = await Reservation.findAll({
-      attributes: ['chambre_id'],
+      attributes: ["chambre_id"],
       where: whereCondition,
-      group: ['chambre_id'],
-      raw: true
+      group: ["chambre_id"],
+      raw: true,
     });
 
     // Extraire les IDs des chambres occupées
-    const chambresOccupeesIds = chambresOccupees.map(reservation => reservation.chambre_id);
+    const chambresOccupeesIds = chambresOccupees.map(
+      (reservation) => reservation.chambre_id
+    );
 
     // Trouver toutes les chambres disponibles (non occupées et statut 'available')
     const chambresLibres = await Chambre.findAll({
-      attributes: ['id', 'number', 'type', 'capacity', 'price'],
+      attributes: ["id", "number", "type", "capacity", "price"],
       where: {
         id: {
-          [Op.notIn]: chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0] // [0] pour éviter une liste vide
+          [Op.notIn]:
+            chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0], // [0] pour éviter une liste vide
         },
-        // statut: 'available' 
+        // statut: 'available'
       },
-      order: [['number', 'ASC']]
+      order: [["number", "ASC"]],
     });
 
     res.status(200).json({
@@ -133,14 +136,15 @@ exports.findChambresLibres = async (req, res) => {
       dateFin,
       reservationId: reservationId || null, // Pour debug
       nombreChambresLibres: chambresLibres.length,
-      chambres: chambresLibres
+      chambres: chambresLibres,
     });
-
   } catch (error) {
-    console.error('Erreur lors de la recherche des chambres libres:', error);
+    console.error("Erreur lors de la recherche des chambres libres:", error);
     res.status(500).json({
       success: false,
-      message: error.message || 'Une erreur est survenue lors de la recherche des chambres libres'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la recherche des chambres libres",
     });
   }
 };

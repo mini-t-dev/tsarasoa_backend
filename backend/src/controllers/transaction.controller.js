@@ -279,7 +279,12 @@ exports.getTransactionStats = async (req, res) => {
     );
 
     // const { module } = req.query;
-
+    console.log(
+      "revenu par type chambre",
+      dateStart,
+      dateEnd,
+      revenuParTypeChambre
+    );
     // Réponse finale
     return res.status(200).json({
       filtre: { annee: year, mois: month || null, jour: day || null },
@@ -361,7 +366,7 @@ function getComptePaiement(mode_paiement) {
 
 async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
   const whereClause = {
-    statut: "confirmée",
+    statut: "confirme",
   };
 
   if (dateStart && dateEnd) {
@@ -458,7 +463,7 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   // 4. Taux d’occupation
   const nuitées = await Reservation.findAll({
     where: {
-      // statut: "confirmée",
+      // statut: "confirme",
       // date_debut: { [Op.gte]: dateStart },
       // date_fin: { [Op.lte]: dateEnd },
     },
@@ -483,7 +488,7 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   // 5. RevPAR
   const revenuChambre = await Reservation.findAll({
     where: {
-      statut: "confirmée",
+      statut: "confirme",
       date_debut: { [Op.gte]: dateStart },
       date_fin: { [Op.lte]: dateEnd },
     },
@@ -640,7 +645,7 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
       },
     ],
     where: {
-      statut: "confirmée",
+      statut: "confirme",
       date_debut: { [Op.gte]: dateStart },
       date_fin: { [Op.lte]: dateEnd },
     },

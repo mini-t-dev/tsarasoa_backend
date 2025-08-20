@@ -13,19 +13,20 @@ const corsOption = {
   origin: function (origin, callback) {
     // Permettre les requêtes sans origine (applications mobiles, Postman, etc.)
     if (!origin) return callback(null, true);
-    
+
     // Définir les origines autorisées selon l'environnement
-    const allowedOrigins = process.env.NODE_ENV === "production" 
-      ? [
-          "https://tsarasoa-lodge.vercel.app",
-          process.env.CORS_ORIGIN // Pour d'autres domaines en production si nécessaire
-        ].filter(Boolean)
-      : [
-          "http://localhost:5173",
-          "http://localhost:3000", 
-          "http://127.0.0.1:5173",
-          process.env.CORS_ORIGIN
-        ].filter(Boolean);
+    const allowedOrigins =
+      process.env.NODE_ENV === "production"
+        ? [
+            "https://tsarasoa-lodge.vercel.app",
+            process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
+          ].filter(Boolean)
+        : [
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:5173",
+            process.env.CORS_ORIGIN,
+          ].filter(Boolean);
 
     console.log(`🔍 Vérification CORS - Origin: ${origin}`);
     console.log(`📋 Origines autorisées:`, allowedOrigins);
@@ -40,15 +41,15 @@ const corsOption = {
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
   allowedHeaders: [
-    "Content-Type", 
-    "Authorization", 
-    "X-Requested-With", 
+    "Content-Type",
+    "Authorization",
+    "X-Requested-With",
     "Accept",
-    "Origin"
+    "Origin",
   ],
   exposedHeaders: ["Content-Range", "X-Content-Range"],
   optionsSuccessStatus: 200,
-  maxAge: 86400 // 24 heures
+  maxAge: 86400, // 24 heures
 };
 
 // Initialize Express app
@@ -56,16 +57,18 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
-}));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
 // Utiliser la configuration CORS
 app.use(cors(corsOption));
 
 app.use(morgan("dev"));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // Routes
 app.use("/api/auth", require("./routes/auth.routes"));
@@ -86,36 +89,36 @@ app.use("/api/calendrier", require("./routes/calendrier.routes"));
 
 // Root route
 app.get("/", (req, res) => {
-  res.json({ 
+  res.json({
     message: "Bienvenue sur l'API de Tsarasoa Lodge",
     environment: process.env.NODE_ENV || "development",
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
 
 // Health check route
 app.get("/health", (req, res) => {
-  res.json({ 
-    status: "OK", 
+  res.json({
+    status: "OK",
     uptime: process.uptime(),
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
-  
+
   // Log détaillé de l'erreur
   console.error(`❌ Erreur ${statusCode}:`, err.message);
   if (process.env.NODE_ENV === "development") {
     console.error("Stack trace:", err.stack);
   }
-  
+
   res.status(statusCode).json({
     success: false,
     message: err.message,
-    ...(process.env.NODE_ENV === "development" && { stack: err.stack })
+    ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
   });
 });
 
@@ -123,56 +126,62 @@ app.use((err, req, res, next) => {
 app.use("*", (req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route ${req.originalUrl} non trouvée`
+    message: `Route ${req.originalUrl} non trouvée`,
   });
 });
 
 // Start server
 const startServer = async () => {
   try {
-    console.log(`🚀 Démarrage du serveur en mode ${process.env.NODE_ENV || "development"}`);
-    
+    console.log(
+      `🚀 Démarrage du serveur en mode ${process.env.NODE_ENV || "development"}`
+    );
+
     // Test de connexion à la base de données
     await sequelize.authenticate();
     console.log("🔗 Connexion à la base de données établie avec succès");
-    
+
     // Gestion de la base de données selon l'environnement
     if (process.env.NODE_ENV === "development") {
       try {
         // Désactiver les contraintes de clé étrangère pour le développement
-        await sequelize.query('SET FOREIGN_KEY_CHECKS = 0;');
+        await sequelize.query("SET FOREIGN_KEY_CHECKS = 0;");
         console.log("🔧 Contraintes de clé étrangère désactivées");
       } catch (error) {
-        console.log("⚠️ Impossible de désactiver les contraintes FK (normal si pas MySQL)");
+        console.log(
+          "⚠️ Impossible de désactiver les contraintes FK (normal si pas MySQL)"
+        );
       }
     }
 
     // Sync database
     console.log("🔄 Synchronisation de la base de données...");
     await sequelize.sync({
-      alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
-      force: false // Ne jamais utiliser force: true en production
+      // alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
+      force: false, // Ne jamais utiliser force: true en production
     });
 
     if (process.env.NODE_ENV === "development") {
       try {
         // Réactiver les contraintes de clé étrangère
-        await sequelize.query('SET FOREIGN_KEY_CHECKS = 1;');
+        await sequelize.query("SET FOREIGN_KEY_CHECKS = 1;");
         console.log("🔧 Contraintes de clé étrangère réactivées");
       } catch (error) {
-        console.log("⚠️ Impossible de réactiver les contraintes FK (normal si pas MySQL)");
+        console.log(
+          "⚠️ Impossible de réactiver les contraintes FK (normal si pas MySQL)"
+        );
       }
     }
 
     console.log("✅ Base de données synchronisée avec succès");
 
     // Start the server
-    const server = app.listen(PORT, '0.0.0.0', () => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
       console.log("🎉 Serveur prêt !");
       console.log(`🌍 Serveur accessible sur http://localhost:${PORT}`);
       console.log(`📱 API prête pour les applications web et mobile`);
       console.log("💡 Pour arrêter le serveur, appuyez sur Ctrl+C");
-      
+
       // Afficher la configuration CORS active
       if (process.env.NODE_ENV === "development") {
         console.log("🔒 CORS configuré pour le développement");
@@ -182,45 +191,46 @@ const startServer = async () => {
         console.log("🔒 CORS configuré pour la production");
         console.log("   - https://tsarasoa-lodge.vercel.app");
       }
-      
+
       console.log("📊 Variables d'environnement:");
       console.log(`   - NODE_ENV: ${process.env.NODE_ENV || "development"}`);
       console.log(`   - PORT: ${PORT}`);
-      console.log(`   - CORS_ORIGIN: ${process.env.CORS_ORIGIN || "non défini"}`);
+      console.log(
+        `   - CORS_ORIGIN: ${process.env.CORS_ORIGIN || "non défini"}`
+      );
     });
 
     // Gestion propre de l'arrêt du serveur
     const gracefulShutdown = async (signal) => {
       console.log(`\n🛑 Signal ${signal} reçu. Arrêt du serveur...`);
-      
+
       server.close(async () => {
-        console.log('📡 Serveur HTTP fermé');
-        
+        console.log("📡 Serveur HTTP fermé");
+
         try {
           await sequelize.close();
-          console.log('🗄️ Connexion base de données fermée');
-          console.log('✅ Arrêt propre du serveur terminé');
+          console.log("🗄️ Connexion base de données fermée");
+          console.log("✅ Arrêt propre du serveur terminé");
           process.exit(0);
         } catch (error) {
-          console.error('❌ Erreur lors de la fermeture:', error);
+          console.error("❌ Erreur lors de la fermeture:", error);
           process.exit(1);
         }
       });
-      
+
       // Force l'arrêt après 10 secondes
       setTimeout(() => {
-        console.log('⏰ Timeout: Arrêt forcé du serveur');
+        console.log("⏰ Timeout: Arrêt forcé du serveur");
         process.exit(1);
       }, 10000);
     };
 
     // Gestion des signaux d'arrêt
-    process.removeAllListeners('SIGTERM');
-    process.removeAllListeners('SIGINT');
-    
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+    process.removeAllListeners("SIGTERM");
+    process.removeAllListeners("SIGINT");
 
+    process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+    process.on("SIGINT", () => gracefulShutdown("SIGINT"));
   } catch (error) {
     console.error("❌ Erreur lors du démarrage du serveur:", error);
     console.error("Stack:", error.stack);
