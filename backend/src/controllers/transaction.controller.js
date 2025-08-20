@@ -54,7 +54,7 @@ exports.newTransaction = async (req, res) => {
       compteDebit = "6xx000"; // charges générales
       compteCredit = comptePaiement;
     } else {
-      throw new Error("Type invalide (doit être 'entree' ou 'sortie')");
+      throw new Error("Type invalide (doit être 'entrée' ou 'sortie')");
     }
 
     const numero_piece = `TX${newT.id}`;
@@ -118,9 +118,9 @@ exports.updateTransaction = async (req, res) => {
 
 exports.deleteTransaction = async (req, res) => {
   try {
-    const { idtransaction } = req.params;
+    const { id } = req.body;
     const deleted = await Transaction.destroy({
-      where: { id: idtransaction },
+      where: { id: id },
     });
     if (!deleted) {
       return res.status(404).json({ error: "No transaction found" });
@@ -134,7 +134,9 @@ exports.deleteTransaction = async (req, res) => {
 
 exports.getAllTransactions = async (req, res) => {
   try {
-    const transactions = await Transaction.findAll();
+    const transactions = await Transaction.findAll({
+      order: [["date_transaction", "DESC"]],
+    });
     console.log("Got transaction", transactions.length);
     return res.status(200).json(transactions);
   } catch (error) {
