@@ -8,7 +8,7 @@ module.exports = (sequelize, Sequelize) => {
         autoIncrement: true,
       },
       module: {
-        type: Sequelize.ENUM("rh", "cuisine", "chantier", "booking", "autres"),
+        type: Sequelize.STRING,
         allowNull: false,
       },
       annee: {
