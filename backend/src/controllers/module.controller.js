@@ -1,7 +1,6 @@
 const db = require("../models");
 
-// const { Budget } = require("../models");
-const Budget = db.budget;
+const Module = db.module;
 // ✅ CREATE
 exports.create = async (req, res) => {
   try {
@@ -11,10 +10,10 @@ exports.create = async (req, res) => {
       return res.status(400).json({ error: "Tous les champs sont requis." });
     }
 
-    const budget = await Budget.create({ module, annee, mois, montant });
-    return res.status(201).json(budget);
+    const modulecreate = await Module.create({ module, annee, mois, montant });
+    return res.status(201).json(modulecreate);
   } catch (error) {
-    console.error("Erreur create budget:", error);
+    console.error("Erreur create module:", error);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -29,16 +28,16 @@ exports.read = async (req, res) => {
     if (mois) where.mois = mois;
     if (module) where.module = module;
 
-    const budgets = await Budget.findAll({
+    const modules = await Module.findAll({
       where,
       order: [
         ["annee", "DESC"],
         ["mois", "DESC"],
       ],
     });
-    return res.status(200).json(budgets);
+    return res.status(200).json(modules);
   } catch (error) {
-    console.error("Erreur read budget:", error);
+    console.error("Erreur read module:", error);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -49,17 +48,17 @@ exports.update = async (req, res) => {
     const { id } = req.params;
     const { montant } = req.body;
 
-    const budget = await Budget.findByPk(id);
-    if (!budget) return res.status(404).json({ error: "Budget introuvable." });
+    const module = await Module.findByPk(id);
+    if (!module) return res.status(404).json({ error: "Module introuvable." });
 
     if (montant !== undefined) {
-      budget.montant = montant;
+      module.montant = montant;
     }
 
-    await budget.save();
-    return res.status(200).json(budget);
+    await module.save();
+    return res.status(200).json(module);
   } catch (error) {
-    console.error("Erreur update budget:", error);
+    console.error("Erreur update module:", error);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -69,13 +68,13 @@ exports.delete = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const budget = await Budget.findByPk(id);
-    if (!budget) return res.status(404).json({ error: "Budget introuvable." });
+    const module = await Module.findByPk(id);
+    if (!module) return res.status(404).json({ error: "Module introuvable." });
 
-    await budget.destroy();
-    return res.status(200).json({ message: "Budget supprimé avec succès." });
+    await module.destroy();
+    return res.status(200).json({ message: "Module supprimé avec succès." });
   } catch (error) {
-    console.error("Erreur delete budget:", error);
+    console.error("Erreur delete module:", error);
     return res.status(500).json({ error: error.message });
   }
 };

@@ -69,7 +69,7 @@ db.MaintenanceRecord = require("./tools-maintenantce.model.js")(
   Sequelize
 );
 
-db.budget = require("./budget.model.js")(sequelize, Sequelize);
+db.module = require("./module.model.js")(sequelize, Sequelize);
 db.restriction = require("./restriction.model.js")(sequelize, Sequelize);
 
 db.Activite = require("./activite.model.js")(sequelize, Sequelize);

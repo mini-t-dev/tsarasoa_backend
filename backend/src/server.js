@@ -83,7 +83,7 @@ app.use("/api/buanderie", require("./routes/buanderie.routes"));
 app.use("/api/rh", require("./routes/rh.routes"));
 app.use("/api/comptabilite", require("./routes/comptabilite.routes"));
 app.use("/api/transaction", require("./routes/transaction.routes"));
-app.use("/api/budget", require("./routes/budget.routes"));
+app.use("/api/module", require("./routes/module.routes"));
 app.use("/api/dashboard", require("./routes/dashboard.route"));
 app.use("/api/calendrier", require("./routes/calendrier.routes"));
 

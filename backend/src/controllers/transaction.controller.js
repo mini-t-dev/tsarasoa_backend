@@ -9,7 +9,7 @@ const Client = db.clients;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
 const Reservation = db.reservations;
-const Budget = db.budget;
+const Module = db.module;
 exports.newTransaction = async (req, res) => {
   const t = await Transaction.sequelize.transaction(); // début transaction SQL
   try {
@@ -227,7 +227,7 @@ exports.getTransactionStats = async (req, res) => {
       // const recent_expense= await Transaction.fi
 
       where.module = mod;
-      const budgets = await Budget.findAll({
+      const budgets = await Module.findAll({
         where,
         order: [
           ["annee", "DESC"],
@@ -272,7 +272,6 @@ exports.getTransactionStats = async (req, res) => {
       dateEnd
     );
 
-    // const budgetsJuillet2025 = await getBudgets({ annee: annee, mois: mois });
     const performance_par_chambre = await getPerformanceParTypeChambre(
       dateStart,
       dateEnd
@@ -396,22 +395,6 @@ async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
   return result.map((item) => item.get({ plain: true }));
 }
 
-// async function getBudgets({ annee, mois, module }) {
-//   const where = {};
-//   if (annee) where.annee = parseInt(annee);
-//   if (mois) where.mois = parseInt(mois);
-//   if (module) where.module = module;
-
-//   const budgets = await Budget.findAll({
-//     where,
-//     order: [
-//       ["annee", "DESC"],
-//       ["mois", "DESC"],
-//     ],
-//   });
-//   return budgets;
-// }
-
 exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   const objectifs = {
     tauxOccupation: 70, // en %
@@ -430,8 +413,8 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
     },
   });
 
-  // 2. Budget maintenance (chantier)
-  const budgetChantier = await require("./getBudgets")({
+  // 2. Module maintenance (chantier)
+  const budgetChantier = await require("./getModules")({
     annee: dateStart.getFullYear(),
     mois: dateStart.getMonth() + 1,
     module: "chantier",
@@ -513,7 +496,7 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
 
   return {
     budget_maintenance: budgetDepasse
-      ? `Budget maintenance dépassé (+${depassementPercent}%)`
+      ? `Module maintenance dépassé (+${depassementPercent}%)`
       : null,
 
     travaux_specifiques: travaux
