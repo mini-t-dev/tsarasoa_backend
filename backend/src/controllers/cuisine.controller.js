@@ -8,6 +8,7 @@ const SupplyPlan = db.SupplyPlan;
 const SupplyPlanItem = db.SupplyPlanItem;
 const Restriction = db.restriction;
 const Reservation = db.reservations;
+const Module = db.module;
 const { Op } = db.Sequelize;
 const sequelize = db.sequelize;
 
@@ -286,12 +287,19 @@ exports.recordStockMovement = async (req, res) => {
 
       return movement;
     });
+
+    const module = await Module.findOne({ where: { name: "Cuisine" } });
+    if (!module) {
+      return res
+        .status(500)
+        .json({ error: "Module cuisinee not found in the database" });
+    }
     let description = `Type:${type}\n\n Description :${motif}`;
     const transaction = await db.transaction.create({
       type,
       montant: parseFloat(quantite) * parseFloat(prix_unitaire),
       description: description || "Aucun",
-      module: "cuisine",
+      module: module,
     });
 
     res.status(201).json({

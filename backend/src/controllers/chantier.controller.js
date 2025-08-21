@@ -403,12 +403,18 @@ exports.createMovement = async (req, res) => {
     // });
     const mouvementType = type === "entry" ? "Entrée" : "Sortie";
 
+    const module = await db.module.findOne({ where: { name: "Chantier" } });
+    if (!module) {
+      return res
+        .status(500)
+        .json({ error: "Module chantier not found in the database" });
+    }
     let description = `Type:${mouvementType}\n\n Description : ${mouvementType} de ${quantity}${materiau.unit} de ${materiau.name} en raison de ${reason}`;
     const transaction = await db.transaction.create({
       type: type == "entry" ? "entree" : "sortie",
       montant: parseFloat(quantity) * parseFloat(unitPrice),
       description: description || "Aucun",
-      module: "chantier",
+      module: module,
     });
 
     // Mettre à jour le stock du matériau

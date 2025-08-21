@@ -15,9 +15,13 @@ module.exports = (sequelize, Sequelize) => {
         allowNull: false,
       },
 
-      module: {
-        type: Sequelize.ENUM("rh", "cuisine", "chantier", "booking", "autres"),
+      module_id: {
+        type: Sequelize.INTEGER,
         allowNull: true,
+        references: {
+          model: "modules",
+          key: "id",
+        },
       },
 
       montant: {
@@ -50,6 +54,7 @@ module.exports = (sequelize, Sequelize) => {
       },
     },
     {
+      tableName: "transactions",
       timestamps: true,
       underscored: true,
     }

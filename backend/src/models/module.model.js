@@ -7,7 +7,7 @@ module.exports = (sequelize, Sequelize) => {
         primaryKey: true,
         autoIncrement: true,
       },
-      module: {
+      name: {
         type: Sequelize.STRING,
         allowNull: false,
       },
@@ -19,7 +19,7 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.INTEGER,
         allowNull: false,
         validate: {
-          min: 0,
+          min: 1, // ✅ je te conseille 1 → 12 au lieu de 0 → 12
           max: 12,
         },
       },
@@ -27,10 +27,16 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.DECIMAL(10, 2),
         allowNull: false,
       },
+      description: {
+        type: Sequelize.STRING,
+        allowNull: true,
+        defaultValue: "Aucune description",
+      },
     },
     {
       tableName: "modules",
       timestamps: false,
+      underscored: true,
     }
   );
 

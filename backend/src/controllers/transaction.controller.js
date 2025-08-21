@@ -10,6 +10,97 @@ const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
 const Reservation = db.reservations;
 const Module = db.module;
+// exports.newTransaction = async (req, res) => {
+//   const t = await Transaction.sequelize.transaction(); // début transaction SQL
+//   try {
+//     const {
+//       type,
+//       montant,
+//       date_transaction,
+//       description,
+//       module,
+//       mode_paiement,
+//     } = req.body;
+
+//     if (!type || !montant || !module || !mode_paiement) {
+//       return res.status(400).json({
+//         error: "Champs requis : type, montant, module, mode_paiement",
+//       });
+//     }
+
+//     // Création de la transaction
+//     const newT = await Transaction.create(
+//       {
+//         type,
+//         montant,
+//         date_transaction: date_transaction || new Date(),
+//         description: description || "",
+//         module,
+//         mode_paiement,
+//       },
+//       { transaction: t }
+//     );
+
+//     // Déterminer les comptes
+//     const comptePaiement = getComptePaiement(mode_paiement);
+//     const libelle = description || "Transaction auto";
+
+//     let compteDebit, compteCredit;
+
+//     if (type === "entree") {
+//       compteDebit = comptePaiement;
+//       compteCredit = "706000"; // produits / ventes
+//     } else if (type === "sortie") {
+//       compteDebit = "6xx000"; // charges générales
+//       compteCredit = comptePaiement;
+//     } else {
+//       throw new Error("Type invalide (doit être 'entrée' ou 'sortie')");
+//     }
+
+//     const numero_piece = `TX${newT.id}`;
+
+//     await JournalComptable.create(
+//       {
+//         date: newT.date_transaction,
+//         numero_piece,
+//         compte: compteDebit,
+//         libelle,
+//         debit: montant,
+//         credit: 0,
+//         transaction_id: newT.id,
+//         type_ecriture: "auto",
+//       },
+//       { transaction: t }
+//     );
+
+//     // Écriture crédit
+//     await JournalComptable.create(
+//       {
+//         date: newT.date_transaction,
+//         numero_piece,
+//         compte: compteCredit,
+//         libelle,
+//         debit: 0,
+//         credit: montant,
+//         transaction_id: newT.id,
+//         type_ecriture: "auto",
+//       },
+//       { transaction: t }
+//     );
+
+//     await t.commit();
+
+//     return res.status(201).json({
+//       message: "Transaction + écritures comptables créées",
+//       data: newT,
+//     });
+//   } catch (error) {
+//     await t.rollback();
+//     console.error("Erreur création transaction :", error);
+//     return res.status(500).json({ error: error.message });
+//   }
+// };
+
 exports.newTransaction = async (req, res) => {
   const t = await Transaction.sequelize.transaction(); // début transaction SQL
   try {
@@ -18,14 +109,20 @@ exports.newTransaction = async (req, res) => {
       montant,
       date_transaction,
       description,
-      module,
+      module_id, // ✅ maintenant c'est un ID venant du front
       mode_paiement,
     } = req.body;
 
-    if (!type || !montant || !module || !mode_paiement) {
+    if (!type || !montant || !module_id || !mode_paiement) {
       return res.status(400).json({
-        error: "Champs requis : type, montant, module, mode_paiement",
+        error: "Champs requis : type, montant, module_id, mode_paiement",
       });
+    }
+
+    // Vérifier si le module existe
+    const module = await Module.findByPk(module_id);
+    if (!module) {
+      return res.status(404).json({ error: "Module introuvable" });
     }
 
     // Création de la transaction
@@ -35,7 +132,7 @@ exports.newTransaction = async (req, res) => {
         montant,
         date_transaction: date_transaction || new Date(),
         description: description || "",
-        module,
+        module_id, // ✅ on stocke bien la FK
         mode_paiement,
       },
       { transaction: t }
@@ -43,22 +140,23 @@ exports.newTransaction = async (req, res) => {
 
     // Déterminer les comptes
     const comptePaiement = getComptePaiement(mode_paiement);
-    const libelle = description || "Transaction auto";
+    const libelle = description || `Transaction ${module.name}`;
 
     let compteDebit, compteCredit;
 
     if (type === "entree") {
       compteDebit = comptePaiement;
-      compteCredit = "706000"; // produits / ventes
+      compteCredit = "706000"; // Produits / ventes
     } else if (type === "sortie") {
-      compteDebit = "6xx000"; // charges générales
+      compteDebit = "6xx000"; // Charges générales
       compteCredit = comptePaiement;
     } else {
-      throw new Error("Type invalide (doit être 'entrée' ou 'sortie')");
+      throw new Error("Type invalide (doit être 'entree' ou 'sortie')");
     }
 
     const numero_piece = `TX${newT.id}`;
 
+    // Écriture débit
     await JournalComptable.create(
       {
         date: newT.date_transaction,
@@ -132,16 +230,43 @@ exports.deleteTransaction = async (req, res) => {
   }
 };
 
+// exports.getAllTransactions = async (req, res) => {
+//   try {
+//     const transactions = await Transaction.findAll({
+//       order: [["date_transaction", "DESC"]],
+//     });
+//     console.log("Got transaction", transactions.length);
+//     return res.status(200).json(transactions);
+//   } catch (error) {
+//     console.log(error);
+//     return res.status(500).json({ error: error.message });
+//   }
+// };
+
 exports.getAllTransactions = async (req, res) => {
   try {
     const transactions = await Transaction.findAll({
       order: [["date_transaction", "DESC"]],
+      include: [
+        {
+          model: Module, // la table Module
+          as: "module", // nom de l'association dans Sequelize
+          attributes: ["id", "name", "annee", "mois", "montant"], // infos exposées
+        },
+      ],
     });
-    console.log("Got transaction", transactions.length);
+
+    if (!transactions || transactions.length === 0) {
+      return res.status(404).json({ message: "Aucune transaction trouvée." });
+    }
+
+    console.log("Got transactions:", transactions.length);
     return res.status(200).json(transactions);
   } catch (error) {
-    console.log(error);
-    return res.status(500).json({ error: error.message });
+    console.error("Erreur lors de la récupération des transactions:", error);
+    return res
+      .status(500)
+      .json({ error: "Erreur serveur, réessayez plus tard." });
   }
 };
 
@@ -150,6 +275,13 @@ exports.getTenLastTransactions = async (req, res) => {
     const tenLastTransaction = await Transaction.findAll({
       order: [["createdAt", "DESC"]],
       limit: 10,
+      include: [
+        {
+          model: Module, // Relation définie dans tes associations
+          as: "module", // à adapter selon ton association
+          attributes: ["id", "name", "annee", "mois", "montant"], // ce que tu veux exposer
+        },
+      ],
     });
 
     return res.status(200).json(tenLastTransaction);
@@ -158,6 +290,167 @@ exports.getTenLastTransactions = async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 };
+
+// exports.getTenLastTransactions = async (req, res) => {
+//   try {
+//     const tenLastTransaction = await Transaction.findAll({
+//       order: [["createdAt", "DESC"]],
+//       limit: 10,
+//     });
+
+//     return res.status(200).json(tenLastTransaction);
+//   } catch (error) {
+//     console.error("Erreur getTenLastTransactions:", error);
+//     return res.status(500).json({ error: error.message });
+//   }
+// };
+
+// exports.getTransactionStats = async (req, res) => {
+//   try {
+//     const { annee, mois, jour, details } = req.query;
+
+//     if (!annee) {
+//       return res
+//         .status(400)
+//         .json({ error: "Le paramètre 'annee' est requis." });
+//     }
+
+//     const year = parseInt(annee);
+//     const month = mois ? parseInt(mois) : null;
+//     const day = jour ? parseInt(jour) : null;
+
+//     // Construction du filtre de date
+//     let dateStart, dateEnd;
+//     if (year && month && day) {
+//       dateStart = new Date(year, month - 1, day, 0, 0, 0);
+//       dateEnd = new Date(year, month - 1, day, 23, 59, 59);
+//     } else if (year && month) {
+//       dateStart = new Date(year, month - 1, 1);
+//       dateEnd = new Date(year, month, 1);
+//     } else {
+//       dateStart = new Date(year, 0, 1);
+//       dateEnd = new Date(year + 1, 0, 1);
+//     }
+
+//     const dateFilter = {
+//       date_transaction: {
+//         [Op.gte]: dateStart,
+//         [Op.lt]: dateEnd,
+//       },
+//     };
+
+//     // Sommes globales
+//     const totalEntree = await Transaction.sum("montant", {
+//       where: { type: "entree", ...dateFilter },
+//     });
+
+//     const totalSortie = await Transaction.sum("montant", {
+//       where: { type: "sortie", ...dateFilter },
+//     });
+
+//     const solde = (totalEntree || 0) - (totalSortie || 0);
+
+//     // Par module
+//     const modules = ["rh", "cuisine", "chantier", "booking", "autres"];
+//     const parModule = {};
+//     const where = {};
+
+//     if (annee) where.annee = annee;
+//     if (mois) where.mois = mois;
+
+//     for (const mod of modules) {
+//       const entree = await Transaction.sum("montant", {
+//         where: { module: mod, type: "entree", ...dateFilter },
+//       });
+//       const sortie = await Transaction.sum("montant", {
+//         where: { module: mod, type: "sortie", ...dateFilter },
+//       });
+
+//       const t = await Transaction.findAll({
+//         where: { module: mod, ...dateFilter },
+//       });
+
+//       // const recent_expense= await Transaction.fi
+
+//       where.module = mod;
+//       const budgets = await Module.findAll({
+//         where,
+//         order: [
+//           ["annee", "DESC"],
+//           ["mois", "DESC"],
+//         ],
+//       });
+//       parModule[mod] = {
+//         entree: entree || 0,
+//         sortie: sortie || 0,
+//         total_transaction: t.length || 0,
+//         solde: (entree || 0) - (sortie || 0),
+//         budgets: budgets[0] || {},
+//         recent_expense: t.slice(0, 10),
+//       };
+//     }
+
+//     // Liste détaillée (si demandée)
+//     let transactions = [];
+//     if (details === "true") {
+//       transactions = await Transaction.findAll({
+//         where: dateFilter,
+//         order: [["date_transaction", "ASC"]],
+//       });
+//     }
+
+//     // get all chamber in the hotels
+
+//     const chambreStatus = ["available", "occupied", "maintenance"];
+
+//     const countChambreStatus = {};
+
+//     for (const status of chambreStatus) {
+//       const count = await Chambre.count({
+//         where: { statut: status },
+//       });
+//       countChambreStatus[status] = count;
+//     }
+
+//     const totalNumberChamber = await Chambre.count();
+//     const revenuParTypeChambre = await getStatsParTypeChambre(
+//       dateStart,
+//       dateEnd
+//     );
+
+//     const performance_par_chambre = await getPerformanceParTypeChambre(
+//       dateStart,
+//       dateEnd
+//     );
+
+//     // const { module } = req.query;
+//     console.log(
+//       "revenu par type chambre",
+//       dateStart,
+//       dateEnd,
+//       revenuParTypeChambre
+//     );
+//     // Réponse finale
+//     return res.status(200).json({
+//       filtre: { annee: year, mois: month || null, jour: day || null },
+//       total_entree: totalEntree || 0,
+//       total_sortie: totalSortie || 0,
+//       solde,
+//       par_module: parModule,
+//       details: transactions,
+
+//       total_chambre: totalNumberChamber,
+//       chambre_par_status: countChambreStatus,
+//       revenu_par_type_chambre: revenuParTypeChambre,
+//       performance_par_chambre,
+//     });
+//   } catch (error) {
+//     console.error("Erreur getTransactionStats:", error);
+//     return res.status(500).json({ error: error.message });
+//   }
+// };
+
+// =======================================modification apres creation de modules=================//const { Op } = require("sequelize");
 
 exports.getTransactionStats = async (req, res) => {
   try {
@@ -204,59 +497,62 @@ exports.getTransactionStats = async (req, res) => {
 
     const solde = (totalEntree || 0) - (totalSortie || 0);
 
-    // Par module
-    const modules = ["rh", "cuisine", "chantier", "booking", "autres"];
+    // Récupérer tous les modules en DB
+    const allModules = await Module.findAll();
+
     const parModule = {};
-    const where = {};
-
-    if (annee) where.annee = annee;
-    if (mois) where.mois = mois;
-
-    for (const mod of modules) {
+    for (const mod of allModules) {
+      console.log("module", mod);
       const entree = await Transaction.sum("montant", {
-        where: { module: mod, type: "entree", ...dateFilter },
+        where: { module_id: mod.id, type: "entree", ...dateFilter },
       });
       const sortie = await Transaction.sum("montant", {
-        where: { module: mod, type: "sortie", ...dateFilter },
+        where: { module_id: mod.id, type: "sortie", ...dateFilter },
       });
 
       const t = await Transaction.findAll({
-        where: { module: mod, ...dateFilter },
+        where: { module_id: mod.id, ...dateFilter },
+        limit: 10, // on limite déjà à 10 transactions
+        order: [["date_transaction", "DESC"]],
       });
 
-      // const recent_expense= await Transaction.fi
-
-      where.module = mod;
-      const budgets = await Module.findAll({
-        where,
+      // Récupérer le dernier budget du module (par annee + mois)
+      const budget = await Module.findOne({
+        where: {
+          id: mod.id,
+          ...(annee && { annee }),
+          ...(mois && { mois }),
+        },
         order: [
           ["annee", "DESC"],
           ["mois", "DESC"],
         ],
       });
-      parModule[mod] = {
+
+      parModule[mod.name] = {
         entree: entree || 0,
         sortie: sortie || 0,
         total_transaction: t.length || 0,
         solde: (entree || 0) - (sortie || 0),
-        budgets: budgets[0] || {},
-        recent_expense: t.slice(0, 10),
+        budgets: budget || {},
+        recent_expense: t,
+        description: mod.description,
       };
     }
 
     // Liste détaillée (si demandée)
     let transactions = [];
+
     if (details === "true") {
       transactions = await Transaction.findAll({
         where: dateFilter,
+        include: [{ model: Module, as: "module" }], // ⚠️ préciser 'as'
         order: [["date_transaction", "ASC"]],
       });
     }
 
-    // get all chamber in the hotels
-
+    // Stats des chambres
     const chambreStatus = ["available", "occupied", "maintenance"];
-
     const countChambreStatus = {};
 
     for (const status of chambreStatus) {
@@ -271,19 +567,34 @@ exports.getTransactionStats = async (req, res) => {
       dateStart,
       dateEnd
     );
-
     const performance_par_chambre = await getPerformanceParTypeChambre(
       dateStart,
       dateEnd
     );
 
-    // const { module } = req.query;
     console.log(
-      "revenu par type chambre",
-      dateStart,
-      dateEnd,
-      revenuParTypeChambre
+      "==========================data to send =============================="
     );
+    console.log("\n\n\n\n\n\n\n\n\n\n\n");
+    console.log({
+      filtre: { annee: year, mois: month || null, jour: day || null },
+      total_entree: totalEntree || 0,
+      total_sortie: totalSortie || 0,
+      solde,
+      par_module: parModule,
+      details: transactions,
+
+      total_chambre: totalNumberChamber,
+      chambre_par_status: countChambreStatus,
+      revenu_par_type_chambre: revenuParTypeChambre,
+      performance_par_chambre,
+    });
+
+    console.log("\n\n\n\n\n\n\n\n\n\n\n");
+    console.log(
+      "==========================data to send =============================="
+    );
+
     // Réponse finale
     return res.status(200).json({
       filtre: { annee: year, mois: month || null, jour: day || null },
@@ -303,21 +614,6 @@ exports.getTransactionStats = async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 };
-
-// exports.getTenLastReservation = async (req, res) => {
-//   try {
-//     const reservation = await Reservation.findAll({
-//       order: [["createdAt", "DESC"]],
-//       limit: 10,
-//     });
-//     return res.status(200).json(reservation);
-//   } catch (error) {
-//     console.log(error);
-//     return res.status(500).json(error);
-//   }
-// };
-
-// const { Reservation, Client, Chambre } = require("../models"); // adapte ce chemin si besoin
 
 exports.getTenLastReservation = async (req, res) => {
   try {

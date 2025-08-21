@@ -4,16 +4,16 @@ const Module = db.module;
 // ✅ CREATE
 exports.create = async (req, res) => {
   try {
-    const { module, annee, mois, montant } = req.body;
+    const { name, annee, mois, montant } = req.body;
 
-    if (!module || !annee || !mois || !montant) {
+    if (!name || !annee || !mois || !montant) {
       return res.status(400).json({ error: "Tous les champs sont requis." });
     }
 
-    const modulecreate = await Module.create({ module, annee, mois, montant });
+    const modulecreate = await Module.create({ name, annee, mois, montant });
     return res.status(201).json(modulecreate);
   } catch (error) {
-    console.error("Erreur create module:", error);
+    console.error("Erreur create name:", error);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -21,12 +21,12 @@ exports.create = async (req, res) => {
 // ✅ READ (tous ou filtrés)
 exports.read = async (req, res) => {
   try {
-    const { annee, mois, module } = req.query;
+    const { annee, mois, name } = req.query;
     const where = {};
 
     if (annee) where.annee = annee;
     if (mois) where.mois = mois;
-    if (module) where.module = module;
+    if (name) where.name = name;
 
     const modules = await Module.findAll({
       where,
@@ -37,7 +37,7 @@ exports.read = async (req, res) => {
     });
     return res.status(200).json(modules);
   } catch (error) {
-    console.error("Erreur read module:", error);
+    console.error("Erreur read name:", error);
     return res.status(500).json({ error: error.message });
   }
 };
@@ -58,7 +58,7 @@ exports.update = async (req, res) => {
     await module.save();
     return res.status(200).json(module);
   } catch (error) {
-    console.error("Erreur update module:", error);
+    console.error("Erreur update name:", error);
     return res.status(500).json({ error: error.message });
   }
 };

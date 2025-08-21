@@ -405,4 +405,10 @@ db.restriction.belongsTo(db.reservations, {
   as: "reservation",
 });
 
+db.transaction.belongsTo(db.module, { foreignKey: "module_id", as: "module" });
+db.module.hasMany(db.transaction, {
+  foreignKey: "module_id",
+  as: "transactions",
+});
+
 module.exports = db;
