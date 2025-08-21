@@ -157,20 +157,25 @@ exports.findAllMaterials = async (req, res) => {
       include: [
         {
           model: db.projectMaterial,
-          as: "project_materials", 
-          attributes: ["projectId", "quantityAllocated", "quantityUsed", "unitPrice"],
+          as: "project_materials",
+          attributes: [
+            "projectId",
+            "quantityAllocated",
+            "quantityUsed",
+            "unitPrice",
+          ],
           required: false,
           include: [
             {
               model: db.projetsChantier,
-              as: "projet_chantier", 
+              as: "projet_chantier",
               attributes: ["id", "name", "status"],
               required: false,
             },
           ],
         },
       ],
-      order: [["updatedAt", "DESC"]], 
+      order: [["updatedAt", "DESC"]],
     });
 
     res.status(200).json({
@@ -362,6 +367,12 @@ exports.createMovement = async (req, res) => {
       });
     }
 
+    console.log(
+      quantity,
+      unitPrice,
+      parseInt(quantity) * parseFloat(unitPrice)
+    );
+
     // Créer le mouvement
     const movementData = {
       materialId,
@@ -392,12 +403,18 @@ exports.createMovement = async (req, res) => {
     // });
     const mouvementType = type === "entry" ? "Entrée" : "Sortie";
 
+    const module = await db.module.findOne({ where: { name: "Chantier" } });
+    if (!module) {
+      return res
+        .status(500)
+        .json({ error: "Module chantier not found in the database" });
+    }
     let description = `Type:${mouvementType}\n\n Description : ${mouvementType} de ${quantity}${materiau.unit} de ${materiau.name} en raison de ${reason}`;
     const transaction = await db.transaction.create({
       type: type == "entry" ? "entree" : "sortie",
       montant: parseFloat(quantity) * parseFloat(unitPrice),
       description: description || "Aucun",
-      module: "chantier",
+      module: module,
     });
 
     // Mettre à jour le stock du matériau

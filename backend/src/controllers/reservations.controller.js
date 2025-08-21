@@ -526,7 +526,7 @@ async function getTodayStats(today, yesterday) {
         date_fin: {
           [Op.gt]: today,
         },
-        // statut: 'confirmée'
+        // statut: 'confirme'
       },
     });
 
@@ -539,7 +539,7 @@ async function getTodayStats(today, yesterday) {
         date_fin: {
           [Op.gt]: yesterday,
         },
-        // statut: 'confirmée'
+        // statut: 'confirme'
       },
     });
 
@@ -556,7 +556,7 @@ async function getTodayStats(today, yesterday) {
     const todayRevenue = await Reservation.sum("chambre.price", {
       where: {
         date_debut: today,
-        // statut: 'confirmée'
+        // statut: 'confirme'
       },
       include: [
         {
@@ -1134,7 +1134,7 @@ exports.getKPIs = async (req, res) => {
       },
       {
         title: "Revenus totaux",
-        value: `€ ${totalRevenue.toLocaleString()}`,
+        value: `Ar ${totalRevenue.toLocaleString()}`,
         change: `${revenueChange >= 0 ? "+" : ""}${revenueChange.toFixed(1)}%`,
         trend: revenueChange >= 0 ? "up" : "down",
         icon: "DollarSign",
@@ -1176,7 +1176,7 @@ exports.getBookingSources = async (req, res) => {
         date_debut: {
           [Op.between]: [startDate, endDate],
         },
-        //statut: 'confirmée'
+        //statut: 'confirme'
       },
       attributes: ["source"],
     });
@@ -1230,7 +1230,7 @@ exports.getTopPerformances = async (req, res) => {
         date_debut: {
           [Op.between]: [startDate, endDate],
         },
-        // statut: 'confirmée'
+        // statut: 'confirme'
       },
       include: [
         {
@@ -1319,7 +1319,7 @@ exports.getTopPerformances = async (req, res) => {
       },
       {
         label: "RevPAR moyen",
-        value: `${revPAR.toFixed(0)}€`,
+        value: `${revPAR.toFixed(0)} Ar`,
         color: "yellow-300",
       },
     ];

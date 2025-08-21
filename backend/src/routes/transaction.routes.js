@@ -3,10 +3,7 @@ const router = express.Router();
 const transactionController = require("../controllers/transaction.controller");
 
 router.get("/all-transaction", transactionController.getAllTransactions);
-router.post(
-  "/delete-transaction/:idtransaction",
-  transactionController.deleteTransaction
-);
+router.post("/delete-transaction", transactionController.deleteTransaction);
 router.post(
   "/update-transaction/:idtransaction",
   transactionController.updateTransaction

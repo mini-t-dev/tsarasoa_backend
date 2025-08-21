@@ -69,7 +69,7 @@ db.MaintenanceRecord = require("./tools-maintenantce.model.js")(
   Sequelize
 );
 
-db.budget = require("./budget.model.js")(sequelize, Sequelize);
+db.module = require("./module.model.js")(sequelize, Sequelize);
 db.restriction = require("./restriction.model.js")(sequelize, Sequelize);
 
 db.Activite = require("./activite.model.js")(sequelize, Sequelize);
@@ -403,6 +403,12 @@ db.reservations.hasMany(db.restriction, {
 db.restriction.belongsTo(db.reservations, {
   foreignKey: "reservationId",
   as: "reservation",
+});
+
+db.transaction.belongsTo(db.module, { foreignKey: "module_id", as: "module" });
+db.module.hasMany(db.transaction, {
+  foreignKey: "module_id",
+  as: "transactions",
 });
 
 module.exports = db;
