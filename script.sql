@@ -45,7 +45,7 @@ CREATE TABLE reservations (
     chambre_id INT NOT NULL,
     date_debut DATE NOT NULL,
     date_fin DATE NOT NULL,
-    statut ENUM('confirmée', 'en_attente', 'annulée') DEFAULT 'en_attente',
+    statut ENUM('confirme', 'en_attente', 'annulée') DEFAULT 'en_attente',
     source VARCHAR(100),
     FOREIGN KEY (client_id) REFERENCES clients(id),
     FOREIGN KEY (chambre_id) REFERENCES chambres(id)

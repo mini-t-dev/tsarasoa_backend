@@ -133,6 +133,62 @@ app.use("*", (req, res) => {
 // Start server
 const startServer = async () => {
   try {
+    // config/defaultModules.js
+    // config/defaultModules.js
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // getMonth() retourne 0–11
+    const defaultModules = [
+      {
+        annee: currentYear,
+        mois: currentMonth,
+        montant: 100000,
+        name: "R.H",
+        description: "Aucune description",
+      },
+      {
+        annee: currentYear,
+        mois: currentMonth,
+        montant: 100000,
+        name: "Chantier",
+        description: "Aucune description",
+      },
+      {
+        annee: currentYear,
+        mois: currentMonth,
+        montant: 100000,
+        name: "Booking",
+        description: "Aucune description",
+      },
+      {
+        annee: currentYear,
+        mois: currentMonth,
+        montant: 100000,
+        name: "Cuisine",
+        description: "Aucune description",
+      },
+      {
+        annee: currentYear,
+        mois: currentMonth,
+        montant: 0,
+        name: "Autres",
+        description: "Aucune description",
+      },
+    ];
+    async function seedModules() {
+      try {
+        const count = await db.module.count();
+        if (count === 0) {
+          await db.module.bulkCreate(defaultModules);
+          console.log("✅ Données par défaut insérées dans la table `modules`");
+        } else {
+          console.log("ℹ️ Table `modules` déjà remplie, aucun seed nécessaire");
+        }
+      } catch (error) {
+        console.error("❌ Erreur lors du seed des modules:", error);
+      }
+    }
+
     console.log(
       `🚀 Démarrage du serveur en mode ${process.env.NODE_ENV || "development"}`
     );
@@ -172,6 +228,7 @@ const startServer = async () => {
         );
       }
     }
+    seedModules();
 
     console.log("✅ Base de données synchronisée avec succès");
 
