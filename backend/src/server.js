@@ -214,7 +214,7 @@ const startServer = async () => {
     // Sync database
     console.log("🔄 Synchronisation de la base de données...");
     await sequelize.sync({
-      // alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
+      alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
       force: false, // Ne jamais utiliser force: true en production
     });
 
