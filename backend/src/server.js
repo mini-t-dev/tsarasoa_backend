@@ -4,6 +4,7 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 const dotenv = require("dotenv");
 const { sequelize } = require("./models");
+const db = require("./models");
 
 // Load environment variables
 dotenv.config();
