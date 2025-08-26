@@ -1,6 +1,7 @@
 const bcrypt = require("bcrypt");
 const db = require("../models");
 const Utilisateur = db.utilisateurs;
+exports.create = async (req, res) => {};
 
 // Get tous les utilisateurs
 exports.findAll = async (req, res) => {
