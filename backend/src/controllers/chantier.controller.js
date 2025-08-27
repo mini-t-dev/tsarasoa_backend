@@ -367,20 +367,55 @@ exports.createMovement = async (req, res) => {
       });
     }
 
-    console.log(
-      quantity,
-      unitPrice,
-      parseInt(quantity) * parseFloat(unitPrice)
-    );
+    // Normaliser projectId: autoriser uniquement un entier valide, sinon null
+    let normalizedProjectId = null;
+    if (projectId !== undefined && projectId !== null && projectId !== "") {
+      const parsed = parseInt(projectId, 10);
+      if (!Number.isNaN(parsed)) {
+        // Vérifier existence du projet
+        const projetExiste = await ProjetChantier.findByPk(parsed);
+        if (!projetExiste) {
+          return res.status(400).json({
+            success: false,
+            message: `Projet inexistant pour projectId=${projectId}`,
+          });
+        }
+        normalizedProjectId = parsed;
+      } else {
+        normalizedProjectId = null; // ex: "Autre"
+      }
+    }
+
+    // Sécuriser unitPrice et totalValue
+    const safeUnitPrice = unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
+      ? parseFloat(unitPrice)
+      : (typeof materiau.unitPrice === "number" ? materiau.unitPrice : parseFloat(materiau.unitPrice) || 0);
+
+    if (Number.isNaN(safeUnitPrice) || safeUnitPrice < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "unitPrice doit être un nombre positif",
+      });
+    }
+
+    const parsedQuantity = parseInt(quantity, 10);
+    if (Number.isNaN(parsedQuantity) || parsedQuantity <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "quantity doit être un entier positif",
+      });
+    }
+
+    const safeTotalValue = parsedQuantity * safeUnitPrice;
 
     // Créer le mouvement
     const movementData = {
       materialId,
       materialName: materiau.name,
       type,
-      quantity: parseInt(quantity),
+      quantity: parsedQuantity,
       unit: materiau.unit,
-      projectId: projectId || null,
+      projectId: normalizedProjectId,
       projectName: projectName || null,
       fromLocation: fromLocation || null,
       toLocation: toLocation || null,
@@ -388,19 +423,12 @@ exports.createMovement = async (req, res) => {
       date: new Date(),
       reason,
       notes: notes || "",
-      unitPrice: parseFloat(unitPrice),
-      totalValue: parseInt(quantity) * parseFloat(unitPrice),
+      unitPrice: safeUnitPrice,
+      totalValue: safeTotalValue,
     };
 
     const movement = await MaterialMovement.create(movementData);
 
-    // creation du transaction correspondant
-    // let description = `Type:${type}\n\n Description :${notes}`;
-    // const transaction = await db.transaction.create({
-    //   type,
-    //   montant: parseInt(quantity) * parseFloat(unitPrice),
-    //   description: description || "Aucun",
-    // });
     const mouvementType = type === "entry" ? "Entrée" : "Sortie";
 
     const module = await db.module.findOne({ where: { name: "Chantier" } });
@@ -409,10 +437,10 @@ exports.createMovement = async (req, res) => {
         .status(500)
         .json({ error: "Module chantier not found in the database" });
     }
-    let description = `Type:${mouvementType}\n\n Description : ${mouvementType} de ${quantity}${materiau.unit} de ${materiau.name} en raison de ${reason}`;
+    let description = `Type:${mouvementType}\n\n Description : ${mouvementType} de ${parsedQuantity}${materiau.unit} de ${materiau.name} en raison de ${reason}`;
     const transaction = await db.transaction.create({
       type: type == "entry" ? "entree" : "sortie",
-      montant: parseFloat(quantity) * parseFloat(unitPrice),
+      montant: safeTotalValue,
       description: description || "Aucun",
       module: module,
     });
@@ -422,14 +450,13 @@ exports.createMovement = async (req, res) => {
     switch (type) {
       case "entry":
       case "return":
-        newStock = materiau.currentStock + parseInt(quantity);
+        newStock = materiau.currentStock + parsedQuantity;
         break;
       case "exit":
-        newStock = materiau.currentStock - parseInt(quantity);
+        newStock = materiau.currentStock - parsedQuantity;
         break;
       case "transfer":
-        // Pour un transfert, on peut considérer que c'est une sortie du stock actuel
-        newStock = materiau.currentStock - parseInt(quantity);
+        newStock = materiau.currentStock - parsedQuantity;
         break;
       default:
         newStock = materiau.currentStock;
