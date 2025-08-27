@@ -93,6 +93,11 @@ db.bar_supply_plan_item = require("./bar-supply-plan-Item.model.js")(
   Sequelize
 );
 
+db.bar_supply_request = require("./bar-supply-request.model.js")(
+  sequelize,
+  Sequelize
+);
+
 // Define associations
 // Utilisateurs - DemandesStock
 // db.utilisateurs.hasMany(db.demandesStock, {
@@ -453,6 +458,16 @@ db.BarStock.hasMany(db.bar_supply_plan_item, {
 db.bar_supply_plan_item.belongsTo(db.BarStock, {
   foreignKey: "produit_id",
   as: "drink_product",
+});
+
+db.bar_supply_request.belongsTo(db.BarStock, {
+  foreignKey: "produit_id",
+  as: "drink_product",
+});
+
+db.BarStock.hasMany(db.bar_supply_request, {
+  foreignKey: "produit_id",
+  as: "bar_supply_requests",
 });
 
 module.exports = db;

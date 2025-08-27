@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const BarStockController = require("../controllers/bar.controller");
 const BarSupplyPlanController = require("../controllers/bar-supply.controller");
+const BarSupplyRequestController = require("../controllers/bar-request.controller");
 
 // Bar Stock Routes
 router.post("/product", BarStockController.create);
@@ -22,5 +23,11 @@ router.get("/supply-plans/:id", BarSupplyPlanController.findOne);
 router.put("/supply-plans/:id", BarSupplyPlanController.update);
 router.delete("/supply-plans/:id", BarSupplyPlanController.delete);
 router.put("/supply-plans/:id/validate", BarSupplyPlanController.validate);
+
+router.post("/supply-requests", BarSupplyRequestController.create);
+router.get("/supply-requests", BarSupplyRequestController.findAll);
+router.get("/supply-requests/:id", BarSupplyRequestController.findOne);
+router.put("/supply-requests/:id", BarSupplyRequestController.update);
+router.delete("/supply-requests/:id", BarSupplyRequestController.delete);
 
 module.exports = router;
