@@ -79,6 +79,19 @@ db.ReservationActivite = require("./reservationActivite.model.js")(
   Sequelize
 );
 db.Calendrier = require("./calendrier.model.js")(sequelize, Sequelize);
+db.BarStock = require("./bar-stock.model.js")(sequelize, Sequelize);
+db.BarStockMouvement = require("./bar-stock-mouvement.model.js")(
+  sequelize,
+  Sequelize
+);
+db.bar_supply_plan = require("./bar-supply-plan.model.js")(
+  sequelize,
+  Sequelize
+);
+db.bar_supply_plan_item = require("./bar-supply-plan-Item.model.js")(
+  sequelize,
+  Sequelize
+);
 
 // Define associations
 // Utilisateurs - DemandesStock
@@ -409,6 +422,37 @@ db.transaction.belongsTo(db.module, { foreignKey: "module_id", as: "module" });
 db.module.hasMany(db.transaction, {
   foreignKey: "module_id",
   as: "transactions",
+});
+
+db.BarStockMouvement.belongsTo(db.BarStock, {
+  foreignKey: "ingredient_id",
+  as: "drink_product",
+});
+
+db.BarStock.hasMany(db.BarStockMouvement, {
+  foreignKey: "ingredient_id",
+  as: "bar_stock_movement",
+});
+
+db.bar_supply_plan.hasMany(db.bar_supply_plan_item, {
+  foreignKey: "supply_plan_id",
+  as: "produits",
+  onDelete: "CASCADE",
+});
+
+db.bar_supply_plan_item.belongsTo(db.bar_supply_plan, {
+  foreignKey: "supply_plan_id",
+  as: "supply_plan",
+});
+
+db.BarStock.hasMany(db.bar_supply_plan_item, {
+  foreignKey: "produit_id",
+  as: "bar_supply_plan_items",
+});
+
+db.bar_supply_plan_item.belongsTo(db.BarStock, {
+  foreignKey: "produit_id",
+  as: "drink_product",
 });
 
 module.exports = db;
