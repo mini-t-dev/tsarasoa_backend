@@ -14,9 +14,9 @@ exports.register = async (req, res) => {
     if (userExists) {
       return res.status(400).json({ message: "Cet email est déjà utilisé" });
     }
-
+    const password = req.body.mot_de_passe || "000000";
     // Hash password
-    const hashedPassword = await bcrypt.hash(req.body.mot_de_passe, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
     // const hashedPassword = await bcrypt.hash("admin123", 10);
     console.log("Password hashed:", hashedPassword);
 
