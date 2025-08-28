@@ -35,6 +35,10 @@ module.exports = (sequelize, Sequelize) => {
     },
     source: {
       type: Sequelize.STRING(100)
+    },
+    number_of_guests: {
+      type: Sequelize.INTEGER,
+      defaultValue: 1
     }
   }, {
     timestamps: true,
