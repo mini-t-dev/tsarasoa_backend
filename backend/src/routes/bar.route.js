@@ -34,4 +34,6 @@ router.put(
 router.put("/supply-requests/:id", BarSupplyRequestController.update);
 router.delete("/supply-requests/:id", BarSupplyRequestController.delete);
 
+router.get("/overview", BarStockController.getBarStockOverview);
+
 module.exports = router;
