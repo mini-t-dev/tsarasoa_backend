@@ -27,6 +27,10 @@ router.put("/supply-plans/:id/validate", BarSupplyPlanController.validate);
 router.post("/supply-requests", BarSupplyRequestController.create);
 router.get("/supply-requests", BarSupplyRequestController.findAll);
 router.get("/supply-requests/:id", BarSupplyRequestController.findOne);
+router.put(
+  "/supply-requests/:id/validate",
+  BarSupplyRequestController.updateStatus
+);
 router.put("/supply-requests/:id", BarSupplyRequestController.update);
 router.delete("/supply-requests/:id", BarSupplyRequestController.delete);
 
