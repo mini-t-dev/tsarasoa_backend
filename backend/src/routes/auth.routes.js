@@ -7,10 +7,6 @@ const { check } = require("express-validator");
 // Validation middleware
 const validateUser = [
   check("email", "Email valide requis").isEmail(),
-  check(
-    "mot_de_passe",
-    "Le mot de passe doit contenir au moins 6 caractères"
-  ).isLength({ min: 6 }),
   check("nom", "Le nom est requis").notEmpty(),
   check("prenom", "Le prénom est requis").notEmpty(),
 ];

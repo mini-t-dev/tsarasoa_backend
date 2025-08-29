@@ -87,6 +87,7 @@ app.use("/api/transaction", require("./routes/transaction.routes"));
 app.use("/api/module", require("./routes/module.routes"));
 app.use("/api/dashboard", require("./routes/dashboard.route"));
 app.use("/api/calendrier", require("./routes/calendrier.routes"));
+app.use("/api/bar", require("./routes/bar.route"));
 
 // Root route
 app.get("/", (req, res) => {
