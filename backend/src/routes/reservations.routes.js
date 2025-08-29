@@ -36,6 +36,8 @@ router.post('/:id/services', reservationsController.addService);
 // Get reservation dashboard overview
 router.get('/dashboard', reservationsController.getDashboardOverview);
 
+router.get('/monthly-stats', reservationsController.getMonthlyStats);
+
 
 // Route pour obtenir toutes les statistiques
 router.get('/statistics', reservationsController.getAllStatistics);
