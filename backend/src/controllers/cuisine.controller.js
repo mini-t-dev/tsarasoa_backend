@@ -197,9 +197,16 @@ exports.findIngredientById = async (req, res) => {
 // Update un ingrédient
 exports.updateIngredient = async (req, res) => {
   const { id } = req.params;
+  console.log(req.body);
 
   try {
-    const [updated] = await Ingredient.update(req.body, {
+    const processedData = { ...req.body };
+
+    if (processedData.date_peremption === "") {
+      processedData.date_peremption = null;
+    }
+
+    const [updated] = await Ingredient.update(processedData, {
       where: { id },
     });
 
@@ -248,8 +255,15 @@ exports.deleteIngredient = async (req, res) => {
 
 // Enregistrer un mouvement de stock (entrée ou sortie)
 exports.recordStockMovement = async (req, res) => {
-  const { ingredient_id, type, quantite, prix_unitaire, fournisseur, motif } =
-    req.body;
+  const {
+    ingredient_id,
+    type,
+    quantite,
+    prix_unitaire,
+    fournisseur,
+    motif,
+    date_peremption,
+  } = req.body;
 
   try {
     // Check if ingredient exists
@@ -281,7 +295,11 @@ exports.recordStockMovement = async (req, res) => {
       }
 
       await Ingredient.update(
-        { stock_actuel: newStock, fournisseur: fournisseur },
+        {
+          stock_actuel: newStock,
+          fournisseur: fournisseur,
+          date_peremption: date_peremption,
+        },
         { where: { id: ingredient_id }, transaction: t }
       );
 
@@ -2061,14 +2079,12 @@ exports.invalidateSupplyPlan = async (req, res) => {
 };
 exports.getDashboardData = async (req, res) => {
   try {
-    // 1. Nombre total de produits en stock
     const totalProduits = await Ingredient.count({
       where: {
         statut: "disponible",
       },
     });
 
-    // 2. Nombre d'alertes stock (produits en dessous du stock minimum)
     const alertesStock = await Ingredient.count({
       where: {
         stock_actuel: {
@@ -2078,7 +2094,6 @@ exports.getDashboardData = async (req, res) => {
       },
     });
 
-    // 3. Valeur totale du stock
     const valeursStock = await Ingredient.findAll({
       attributes: [
         [
@@ -2091,7 +2106,6 @@ exports.getDashboardData = async (req, res) => {
       },
     });
 
-    // 4. Produits périssables (expiration dans les 7 prochains jours)
     const dateLimite = new Date();
     dateLimite.setDate(dateLimite.getDate() + 7);
 
@@ -2105,7 +2119,6 @@ exports.getDashboardData = async (req, res) => {
       },
     });
 
-    // 5. Liste des alertes critiques
     const alertesCritiques = await Ingredient.findAll({
       where: {
         stock_actuel: {
@@ -2118,7 +2131,6 @@ exports.getDashboardData = async (req, res) => {
       limit: 10,
     });
 
-    // 6. Top produits consommés (7 derniers jours) - NOUVELLE LOGIQUE
     const topProduitsConsommes = await MouvementStock.findAll({
       attributes: [
         "ingredient_id",
