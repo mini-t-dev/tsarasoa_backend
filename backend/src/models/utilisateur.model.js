@@ -25,10 +25,17 @@ module.exports = (sequelize, Sequelize) => {
         allowNull: false,
       },
       role: {
-        type: Sequelize.ENUM("admin", "utilisateur", "stagiaire"),
-        defaultValue: "utilisateur",
+        type: Sequelize.ENUM(
+          "admin",
+          "reception",
+          "cuisine",
+          "chantier",
+          "bar",
+          "rh"
+        ),
+        defaultValue: "reception",
       },
-      status: {
+      statut: {
         type: Sequelize.ENUM("actif", "inactif"),
         defaultValue: "actif",
         allowNull: true,
