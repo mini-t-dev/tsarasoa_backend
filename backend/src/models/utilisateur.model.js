@@ -28,6 +28,11 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.ENUM("admin", "utilisateur", "stagiaire"),
         defaultValue: "utilisateur",
       },
+      status: {
+        type: Sequelize.ENUM("actif", "inactif"),
+        defaultValue: "actif",
+        allowNull: true,
+      },
       date_creation: {
         type: Sequelize.DATE,
         defaultValue: Sequelize.literal("CURRENT_TIMESTAMP"),
