@@ -204,7 +204,6 @@ exports.update = async (req, res) => {
       }
 
       // Mettre à jour les informations du client si nécessaire
-      // (optionnel: vous pouvez décider si vous voulez permettre la modification des infos client)
       if (
         data.clientName !== `${client.nom} ${client.prenom}` ||
         data.clientEmail !== client.mail ||
@@ -268,7 +267,8 @@ exports.update = async (req, res) => {
         chambre_id: data.chambreId,
         date_debut: data.checkIn,
         date_fin: data.checkOut,
-        number_of_guests: data.numberOfGuests || existingReservation.number_of_guests || 1,
+        number_of_guests:
+          data.numberOfGuests || existingReservation.number_of_guests || 1,
         // statut: data.status || existingReservation.statut,
         updated_at: new Date(),
       },
@@ -462,6 +462,7 @@ exports.findAll = async (req, res) => {
 
     res.status(200).json(formatted);
   } catch (error) {
+    console.log("erreur de creation de reservation", error);
     res.status(500).json({
       message:
         error.message || "Erreur lors de la récupération des réservations",
@@ -1645,51 +1646,63 @@ function formatActivityResponse(activite) {
 // Obtenir les statistiques des réservations du mois
 exports.getMonthlyStats = async (req, res) => {
   try {
-    const startOfMonth = moment().startOf('month').format('YYYY-MM-DD');
-    const endOfMonth = moment().endOf('month').format('YYYY-MM-DD');
-    const startOfPreviousMonth = moment().subtract(1, 'month').startOf('month').format('YYYY-MM-DD');
-    const endOfPreviousMonth = moment().subtract(1, 'month').endOf('month').format('YYYY-MM-DD');
+    const startOfMonth = moment().startOf("month").format("YYYY-MM-DD");
+    const endOfMonth = moment().endOf("month").format("YYYY-MM-DD");
+    const startOfPreviousMonth = moment()
+      .subtract(1, "month")
+      .startOf("month")
+      .format("YYYY-MM-DD");
+    const endOfPreviousMonth = moment()
+      .subtract(1, "month")
+      .endOf("month")
+      .format("YYYY-MM-DD");
 
     // Réservations ce mois-ci
     const currentMonthCount = await Reservation.count({
       where: {
-        createdAt: { // Utiliser createdAt pour compter les nouvelles réservations
-          [Op.between]: [startOfMonth, endOfMonth]
+        createdAt: {
+          // Utiliser createdAt pour compter les nouvelles réservations
+          [Op.between]: [startOfMonth, endOfMonth],
         },
         statut: {
-          [Op.ne]: "annulée"
-        }
-      }
+          [Op.ne]: "annulée",
+        },
+      },
     });
 
     // Réservations le mois précédent
     const previousMonthCount = await Reservation.count({
       where: {
         createdAt: {
-          [Op.between]: [startOfPreviousMonth, endOfPreviousMonth]
+          [Op.between]: [startOfPreviousMonth, endOfPreviousMonth],
         },
         statut: {
-          [Op.ne]: "annulée"
-        }
-      }
+          [Op.ne]: "annulée",
+        },
+      },
     });
 
     // Calculer la tendance
     let trend = 0;
     if (previousMonthCount > 0) {
-      trend = ((currentMonthCount - previousMonthCount) / previousMonthCount) * 100;
+      trend =
+        ((currentMonthCount - previousMonthCount) / previousMonthCount) * 100;
     } else if (currentMonthCount > 0) {
       trend = 100; // Si pas de réservations le mois précédent mais il y en a ce mois
     }
 
     res.status(200).json({
       total: currentMonthCount,
-      trend: Math.round(trend * 10) / 10 // Arrondir à 1 décimale
+      trend: Math.round(trend * 10) / 10, // Arrondir à 1 décimale
     });
   } catch (error) {
-    console.error('Erreur lors de la récupération des stats mensuelles:', error);
+    console.error(
+      "Erreur lors de la récupération des stats mensuelles:",
+      error
+    );
     res.status(500).json({
-      message: error.message || "Erreur lors de la récupération des statistiques"
+      message:
+        error.message || "Erreur lors de la récupération des statistiques",
     });
   }
 };
