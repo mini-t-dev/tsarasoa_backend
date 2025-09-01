@@ -835,6 +835,39 @@ exports.delete = async (req, res) => {
   }
 };
 
+// Supprimer définitivement une réservation annulée
+exports.permanentDelete = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Vérifier que la réservation existe et est annulée
+    const reservation = await Reservation.findByPk(id);
+    
+    if (!reservation) {
+      return res
+        .status(404)
+        .json({ message: `Réservation avec ID=${id} non trouvée` });
+    }
+
+    if (reservation.statut !== "annulée") {
+      return res
+        .status(400)
+        .json({ message: "Seules les réservations annulées peuvent être supprimées définitivement" });
+    }
+
+    // Supprimer définitivement la réservation
+    await Reservation.destroy({ where: { id } });
+
+    res.status(200).json({ message: "Réservation supprimée définitivement avec succès" });
+  } catch (error) {
+    res.status(500).json({
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la suppression définitive de la réservation avec ID=${id}`,
+    });
+  }
+};
+
 exports.confirm = async (req, res) => {
   const { id } = req.params;
 

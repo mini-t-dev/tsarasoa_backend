@@ -27,6 +27,9 @@ router.put("/:id", reservationsController.update);
 // Cancel reservation
 router.delete("/:id", reservationsController.delete);
 
+// Supprimer définitivement une réservation annulée
+router.delete("/permanent/:id", reservationsController.permanentDelete);
+
 router.post('/confirm/:id', reservationsController.confirm);
 router.post('/check-out/:id', reservationsController.checkOut);
 
