@@ -11,7 +11,7 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.UUID,
         allowNull: false,
         references: {
-          model: "drink_product",
+          model: "drink_products",
           key: "id",
         },
         onUpdate: "CASCADE",
