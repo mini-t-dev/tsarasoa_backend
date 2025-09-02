@@ -29,7 +29,7 @@ exports.create = async (req, res) => {
     // Validation des données requises
     if (
       !data.clientName ||
-      !data.clientEmail ||
+      /*!data.clientEmail ||*/
       !data.checkIn ||
       !data.checkOut ||
       !data.roomType
@@ -37,7 +37,7 @@ exports.create = async (req, res) => {
       await transaction.rollback();
       return res.status(400).json({
         message:
-          "Données requises manquantes (clientName, clientEmail, checkIn, checkOut, roomType)",
+          "Données requises manquantes (clientName, checkIn, checkOut, roomType)",
       });
     }
     let client = new Client();
@@ -47,7 +47,7 @@ exports.create = async (req, res) => {
         {
           nom: data.clientName.split(" ")[0] || data.clientName,
           prenom: data.clientName.split(" ").slice(1).join(" ") || "",
-          mail: data.clientEmail,
+          mail: data.clientEmail || null,
           telephone: data.clientPhone || "",
         },
         { transaction }
