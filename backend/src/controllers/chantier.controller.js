@@ -100,18 +100,35 @@ exports.createMaterial = async (req, res) => {
       });
     }
 
-    const generateId = () => {
-      return Date.now() + Math.floor(Math.random() * 1000);
-    };
+    // Normalisation des valeurs numériques
+    const safeCurrentStock = currentStock !== undefined && currentStock !== null && currentStock !== ""
+      ? parseInt(currentStock, 10)
+      : 0;
+    const safeMinimumThreshold = minimumThreshold !== undefined && minimumThreshold !== null && minimumThreshold !== ""
+      ? parseInt(minimumThreshold, 10)
+      : 0;
+    const safeUnitPrice = unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
+      ? parseFloat(unitPrice)
+      : 0;
+
+    if (Number.isNaN(safeCurrentStock) || safeCurrentStock < 0) {
+      return res.status(400).json({ message: "currentStock doit être un entier positif" });
+    }
+    if (Number.isNaN(safeMinimumThreshold) || safeMinimumThreshold < 0) {
+      return res.status(400).json({ message: "minimumThreshold doit être un entier positif" });
+    }
+    if (Number.isNaN(safeUnitPrice) || safeUnitPrice < 0) {
+      return res.status(400).json({ message: "unitPrice doit être un nombre positif" });
+    }
 
     const material = await Material.create({
-      id: generateId(),
+      // laisser Sequelize générer l'UUID automatiquement
       name,
       category,
       unit,
-      currentStock: currentStock || 0,
-      minimumThreshold: minimumThreshold || 0,
-      unitPrice: unitPrice || 0,
+      currentStock: safeCurrentStock,
+      minimumThreshold: safeMinimumThreshold,
+      unitPrice: safeUnitPrice,
       supplier,
       status: status || "available",
     });
