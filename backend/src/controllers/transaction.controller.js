@@ -22,10 +22,7 @@ exports.newTransaction = async (req, res) => {
       moduleId, // ✅ maintenant c'est un ID venant du front
       mode_paiement,
     } = req.body;
-    console.log(
-      "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t====================================\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
-      req.body
-    );
+
     if (!type || !montant || !moduleId || !mode_paiement) {
       return res.status(400).json({
         error: "Champs requis : type, montant, module_id, mode_paiement",
@@ -311,29 +308,6 @@ exports.getTransactionStats = async (req, res) => {
       dateEnd
     );
 
-    // console.log(
-    //   "==========================data to send =============================="
-    // );
-    // console.log("\n\n\n\n\n\n\n\n\n\n\n");
-    // console.log({
-    //   filtre: { annee: year, mois: month || null, jour: day || null },
-    //   total_entree: totalEntree || 0,
-    //   total_sortie: totalSortie || 0,
-    //   solde,
-    //   par_module: parModule,
-    //   details: transactions,
-
-    //   total_chambre: totalNumberChamber,
-    //   chambre_par_status: countChambreStatus,
-    //   revenu_par_type_chambre: revenuParTypeChambre,
-    //   performance_par_chambre,
-    // });
-
-    // console.log("\n\n\n\n\n\n\n\n\n\n\n");
-    // console.log(
-    //   "==========================data to send =============================="
-    // );
-
     // Réponse finale
     return res.status(200).json({
       filtre: { annee: year, mois: month || null, jour: day || null },
@@ -378,6 +352,129 @@ exports.getTenLastReservation = async (req, res) => {
   } catch (error) {
     console.log(error);
     return res.status(500).json(error);
+  }
+};
+
+//////////////// ======================================== transaction report ======================================== ////////////////
+exports.getTransactionReport = async (req, res) => {
+  try {
+    const { periode, dateDebut, dateFin, details } = req.query;
+
+    const now = new Date();
+    let dateStart, dateEnd;
+
+    switch (periode) {
+      case "today":
+        dateStart = new Date(now.setHours(0, 0, 0, 0));
+        dateEnd = new Date();
+        break;
+      case "week":
+        const dayOfWeek = now.getDay() || 7; // 1 = lundi
+        dateStart = new Date(now);
+        dateStart.setDate(now.getDate() - dayOfWeek + 1);
+        dateStart.setHours(0, 0, 0, 0);
+        dateEnd = new Date();
+        break;
+      case "month":
+        dateStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        dateEnd = new Date();
+        break;
+      case "custom":
+        if (!dateDebut || !dateFin) {
+          return res
+            .status(400)
+            .json({ error: "dateDebut et dateFin sont requis pour custom" });
+        }
+        dateStart = new Date(dateDebut);
+        dateEnd = new Date(dateFin);
+        break;
+      default:
+        return res.status(400).json({ error: "Période invalide" });
+    }
+
+    const dateFilter = {
+      date_transaction: { [Op.between]: [dateStart, dateEnd] },
+    };
+
+    // Calcul global
+    const totalEntree = await Transaction.sum("montant", {
+      where: { type: "entree", ...dateFilter },
+    });
+    const totalSortie = await Transaction.sum("montant", {
+      where: { type: "sortie", ...dateFilter },
+    });
+    const solde = (totalEntree || 0) - (totalSortie || 0);
+
+    // Par module
+    const allModules = await Module.findAll();
+    const parModule = {};
+
+    for (const mod of allModules) {
+      const entree = await Transaction.sum("montant", {
+        where: { module_id: mod.id, type: "entree", ...dateFilter },
+      });
+      const sortie = await Transaction.sum("montant", {
+        where: { module_id: mod.id, type: "sortie", ...dateFilter },
+      });
+      const recentTrans = await Transaction.findAll({
+        where: { module_id: mod.id, ...dateFilter },
+        limit: 10,
+        order: [["date_transaction", "DESC"]],
+      });
+
+      parModule[mod.name] = {
+        entree: entree || 0,
+        sortie: sortie || 0,
+        solde: (entree || 0) - (sortie || 0),
+        recent_transactions: recentTrans,
+        description: mod.description,
+      };
+    }
+
+    // Détails si demandé
+    let transactions = [];
+    if (details === "true") {
+      transactions = await Transaction.findAll({
+        where: dateFilter,
+        include: [{ model: Module, as: "module" }],
+        order: [["date_transaction", "ASC"]],
+      });
+    }
+
+    const totalNumberChamber = await Chambre.count();
+    const revenuParTypeChambre = await getStatsParTypeChambre(
+      dateStart,
+      dateEnd
+    );
+    const performance_par_chambre = await getPerformanceParTypeChambre(
+      dateStart,
+      dateEnd
+    );
+    const chambreStatus = ["available", "occupied", "maintenance"];
+    const countChambreStatus = {};
+
+    for (const status of chambreStatus) {
+      const count = await Chambre.count({
+        where: { statut: status },
+      });
+      countChambreStatus[status] = count;
+    }
+
+    return res.status(200).json({
+      total_entree: totalEntree || 0,
+      total_sortie: totalSortie || 0,
+      solde,
+      par_module: parModule,
+      details: transactions,
+
+      total_chambre: totalNumberChamber,
+      chambre_par_status: countChambreStatus,
+      revenu_par_type_chambre: revenuParTypeChambre,
+      performance_par_chambre,
+    });
+  } catch (error) {
+    console.error("Erreur getTransactionReport:", error);
+    return res.status(500).json({ error: error.message });
   }
 };
 

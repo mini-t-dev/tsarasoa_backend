@@ -11,6 +11,7 @@ router.post(
 router.post("/new-transaction", transactionController.newTransaction);
 
 router.get("/get-full-compta", transactionController.getTransactionStats);
+router.get("/get-compta-full", transactionController.getTransactionReport);
 router.get("/get-ten-compta", transactionController.getTenLastTransactions);
 
 router.get(
