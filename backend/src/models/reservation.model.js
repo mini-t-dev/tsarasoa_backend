@@ -17,7 +17,7 @@ module.exports = (sequelize, Sequelize) => {
       },
       chambre_id: {
         type: Sequelize.INTEGER,
-        allowNull: false,
+        allowNull: true,
         references: {
           model: "chambres",
           key: "id",

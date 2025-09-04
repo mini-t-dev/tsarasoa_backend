@@ -143,12 +143,20 @@ db.transaction.belongsTo(db.factures, {
 
 // Chambres - Reservations
 db.chambres.hasMany(db.reservations, {
-  foreignKey: "chambre_id",
-  indexes: false,
+  foreignKey: {
+    name: "chambre_id",
+    allowNull: true,
+  },
+  onDelete: "RESTRICT",
+  onUpdate: "CASCADE",
 });
 db.reservations.belongsTo(db.chambres, {
-  foreignKey: "chambre_id",
-  indexes: false,
+  foreignKey: {
+    name: "chambre_id",
+    allowNull: true,
+  },
+  onDelete: "SET NULL",
+  onUpdate: "CASCADE",
 });
 
 // Chambres - Buanderie

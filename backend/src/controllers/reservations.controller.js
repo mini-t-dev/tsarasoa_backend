@@ -143,6 +143,132 @@ exports.create = async (req, res) => {
   }
 };
 
+exports.createActivityReservation = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const data = req.body;
+    console.log("les data sont ", data);
+
+    if (!data.clientName || !data.activities || data.activities.length === 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Données requises manquantes (clientName, activities)",
+      });
+    }
+
+    let client = new Client();
+
+    // 1. Créer un client
+    if (!data.clientId) {
+      client = await Client.create(
+        {
+          nom: data.clientName.split(" ")[0] || data.clientName,
+          prenom: data.clientName.split(" ").slice(1).join(" ") || "",
+          mail: data.clientEmail || null,
+          telephone: data.clientPhone || "",
+        },
+        { transaction }
+      );
+    } else if (data.clientId) {
+      client = await Client.findOne({
+        where: {
+          id: data.clientId,
+        },
+      });
+    }
+
+    const confirmationNumber = generateConfirmationNumber();
+
+    const reservation = await Reservation.create(
+      {
+        client_id: client.id,
+        date_debut: data.dateActivite || new Date().toISOString().split("T")[0],
+        date_fin: data.dateActivite || new Date().toISOString().split("T")[0],
+        number_of_guests: data.numberOfGuests || 1,
+        statut: "en_attente",
+        source: "activite_seule",
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      { transaction }
+    );
+
+    if (data.activities && data.activities.length > 0) {
+      const reservationActivites = [];
+      console.log("test *****************************");
+
+      for (const activityTypeKey of data.activities) {
+        // Vérifier que le type d'activité existe
+        const typeActivite = await TypeActivite.findOne({
+          where: {
+            id: activityTypeKey.typeActiviteId,
+          },
+        });
+
+        console.log(" type ", activityTypeKey.typeActiviteId);
+        if (typeActivite) {
+          console.log("activity type", typeActivite);
+          reservationActivites.push({
+            reservation_id: reservation.id,
+            type_activite_id: activityTypeKey.typeActiviteId,
+          });
+        }
+      }
+
+      // Créer les associations réservation-activités
+      if (reservationActivites.length > 0) {
+        await ReservationActivite.bulkCreate(reservationActivites, {
+          transaction,
+        });
+      }
+    }
+
+    // Commit de la transaction
+    await transaction.commit();
+
+    // Récupérer la réservation complète avec les relations
+    const reservationComplete = await Reservation.findByPk(reservation.id, {
+      include: [
+        {
+          model: ReservationActivite,
+          as: "activites",
+          include: [
+            {
+              model: TypeActivite,
+              as: "typeActivite",
+              include: [
+                {
+                  model: Activite,
+                  as: "activite",
+                },
+              ],
+            },
+          ],
+        },
+        {
+          model: Client,
+          as: "client",
+        },
+      ],
+    });
+
+    res.status(201).json({
+      message: "Réservation d'activité créée avec succès",
+      reservation: reservationComplete,
+      confirmationNumber: confirmationNumber,
+    });
+  } catch (error) {
+    await transaction.rollback();
+    console.log(
+      "Erreur lors de la création de la réservation d'activité:",
+      error
+    );
+    res.status(500).json({
+      message: error.message || "Erreur lors de la réservation d'activité",
+    });
+  }
+};
+
 exports.update = async (req, res) => {
   const transaction = await sequelize.transaction();
 
@@ -380,11 +506,13 @@ exports.findAll = async (req, res) => {
         {
           model: Chambre,
           attributes: ["id", "number", "type", "price"],
+          required: false,
         },
         {
           model: ReservationActivite,
           as: "activites",
           attributes: ["id", "type_activite_id", "createdAt", "updatedAt"],
+          required: false,
           include: [
             {
               model: TypeActivite,
@@ -415,8 +543,10 @@ exports.findAll = async (req, res) => {
         Math.ceil((checkOut - checkIn) / dayInMs)
       );
 
-      const roomPrice = parseFloat(r.chambre.price || 0);
-      const roomTotal = durationDays * roomPrice;
+      // Gestion des réservations avec ou sans chambre
+      const hasRoom = r.chambre_id && r.chambre;
+      const roomPrice = hasRoom ? parseFloat(r.chambre.price || 0) : 0;
+      const roomTotal = hasRoom ? durationDays * roomPrice : 0;
 
       // Calcul du prix total des activités
       const activitiesTotal =
@@ -439,30 +569,63 @@ exports.findAll = async (req, res) => {
           updatedAt: resAct.updatedAt?.toISOString?.() || null,
         })) || [];
 
-      return {
+      // Déterminer le type de réservation
+      const reservationType = hasRoom
+        ? activities.length > 0
+          ? "chambre_et_activites"
+          : "chambre_seule"
+        : "activites_seules";
+
+      // Objet de base pour toutes les réservations
+      const baseReservation = {
         id: r.id.toString(),
-        chambreId: parseInt(r.chambre_id.toString()),
-        confirmationNumber: `RES-${r.id.toString().padStart(6, "0")}`,
+        confirmationNumber: `${hasRoom ? "RES" : "ACT"}-${r.id
+          .toString()
+          .padStart(6, "0")}`,
         clientId: r.client_id.toString(),
         clientName: `${r.client.nom} ${r.client.prenom}`,
         clientEmail: r.client.mail,
         clientPhone: r.client.telephone,
         checkIn: r.date_debut,
         checkOut: r.date_fin,
-        roomType: r.chambre.type,
-        roomNumber: r.chambre.number,
         numberOfGuests: r.number_of_guests || 1,
         totalAmount,
         status: mapStatut(r.statut),
         activities,
+        reservationType, // Nouveau champ pour identifier le type
+        source: r.source || "standard", // Source de la réservation
         createdAt: r.createdAt?.toISOString?.() || null,
         updatedAt: r.updatedAt?.toISOString?.() || null,
       };
+
+      // Ajouter les informations de chambre si présentes
+      if (hasRoom) {
+        return {
+          ...baseReservation,
+          chambreId: parseInt(r.chambre_id.toString()),
+          roomType: r.chambre.type,
+          roomNumber: r.chambre.number,
+          roomPrice: roomPrice,
+          roomTotal: roomTotal,
+        };
+      } else {
+        // Pour les réservations d'activités seules
+        return {
+          ...baseReservation,
+          chambreId: null,
+          roomType: null,
+          roomNumber: null,
+          roomPrice: null,
+          roomTotal: 0,
+          // Champs spécifiques aux activités seules
+          dateActivite: r.date_debut, // Date de l'activité
+        };
+      }
     });
 
     res.status(200).json(formatted);
   } catch (error) {
-    console.log("erreur de creation de reservation", error);
+    console.log("erreur de récupération des réservations", error);
     res.status(500).json({
       message:
         error.message || "Erreur lors de la récupération des réservations",
@@ -842,7 +1005,7 @@ exports.permanentDelete = async (req, res) => {
   try {
     // Vérifier que la réservation existe et est annulée
     const reservation = await Reservation.findByPk(id);
-    
+
     if (!reservation) {
       return res
         .status(404)
@@ -850,15 +1013,18 @@ exports.permanentDelete = async (req, res) => {
     }
 
     if (reservation.statut !== "annulée") {
-      return res
-        .status(400)
-        .json({ message: "Seules les réservations annulées peuvent être supprimées définitivement" });
+      return res.status(400).json({
+        message:
+          "Seules les réservations annulées peuvent être supprimées définitivement",
+      });
     }
 
     // Supprimer définitivement la réservation
     await Reservation.destroy({ where: { id } });
 
-    res.status(200).json({ message: "Réservation supprimée définitivement avec succès" });
+    res
+      .status(200)
+      .json({ message: "Réservation supprimée définitivement avec succès" });
   } catch (error) {
     res.status(500).json({
       message:
