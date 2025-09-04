@@ -35,6 +35,11 @@ module.exports = (sequelize, Sequelize) => {
         defaultValue: Sequelize.NOW,
       },
 
+      modified_by: {
+        type: Sequelize.STRING,
+        allowNull: true,
+      },
+
       description: {
         type: Sequelize.TEXT,
         allowNull: true,

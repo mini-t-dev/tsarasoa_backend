@@ -26,7 +26,7 @@ exports.register = async (req, res) => {
       prenom: req.body.prenom,
       email: req.body.email,
       mot_de_passe: hashedPassword,
-      role: req.body.role || "utilisateur",
+      role: req.body.role || "rh",
     });
     // const newUser = await Utilisateur.create({
     //   nom: "admin",
