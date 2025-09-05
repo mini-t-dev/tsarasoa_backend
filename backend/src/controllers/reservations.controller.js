@@ -269,6 +269,166 @@ exports.createActivityReservation = async (req, res) => {
   }
 };
 
+exports.updateActivityReservation = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const { id } = req.params;
+    const data = req.body;
+
+    // Vérifier que la réservation existe et est bien une réservation d'activité
+    const existingReservation = await Reservation.findOne({
+      where: {
+        id: id,
+        source: "activite_seule",
+        chambre_id: null,
+      },
+      include: [
+        {
+          model: ReservationActivite,
+          as: "activites",
+        },
+      ],
+    });
+
+    if (!existingReservation) {
+      await transaction.rollback();
+      return res.status(404).json({
+        message: "Réservation d'activité non trouvée",
+      });
+    }
+
+    // Validation des données requises
+    if (!data.clientName || !data.activities || data.activities.length === 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Données requises manquantes (clientName, activities)",
+      });
+    }
+
+    // 1. Mettre à jour ou créer le client
+    let client;
+    if (data.clientId && data.clientId !== "undefined") {
+      client = await Client.findByPk(data.clientId);
+      if (!client) {
+        await transaction.rollback();
+        return res.status(404).json({ message: "Client non trouvé" });
+      }
+
+      // Mettre à jour les informations du client si nécessaire
+      if (data.clientName || data.clientEmail || data.clientPhone) {
+        const [firstName, ...lastNameParts] = (
+          data.clientName || client.nom + " " + client.prenom
+        ).split(" ");
+        await client.update(
+          {
+            nom: firstName,
+            prenom: lastNameParts.join(" ") || client.prenom,
+            mail: data.clientEmail || client.mail,
+            telephone: data.clientPhone || client.telephone,
+          },
+          { transaction }
+        );
+      }
+    } else {
+      // Créer un nouveau client
+      const [firstName, ...lastNameParts] = data.clientName.split(" ");
+      client = await Client.create(
+        {
+          nom: firstName,
+          prenom: lastNameParts.join(" ") || "",
+          mail: data.clientEmail || null,
+          telephone: data.clientPhone || "",
+        },
+        { transaction }
+      );
+    }
+
+    // 2. Mettre à jour la réservation
+    await existingReservation.update(
+      {
+        client_id: client.id,
+        date_debut: data.dateActivite || existingReservation.date_debut,
+        date_fin: data.dateActivite || existingReservation.date_fin,
+        number_of_guests:
+          data.numberOfGuests || existingReservation.number_of_guests,
+        special_requests: data.specialRequests,
+        updated_at: new Date(),
+      },
+      { transaction }
+    );
+
+    // 3. Supprimer les anciennes activités
+    await ReservationActivite.destroy({
+      where: { reservation_id: id },
+      transaction,
+    });
+
+    // 4. Créer les nouvelles activités
+    const reservationActivites = [];
+    for (const activityData of data.activities) {
+      const typeActivite = await TypeActivite.findByPk(
+        activityData.typeActiviteId
+      );
+      if (typeActivite) {
+        reservationActivites.push({
+          reservation_id: id,
+          type_activite_id: activityData.typeActiviteId,
+        });
+      }
+    }
+
+    if (reservationActivites.length > 0) {
+      await ReservationActivite.bulkCreate(reservationActivites, {
+        transaction,
+      });
+    }
+
+    await transaction.commit();
+
+    // Récupérer la réservation mise à jour
+    const updatedReservation = await Reservation.findByPk(id, {
+      include: [
+        {
+          model: ReservationActivite,
+          as: "activites",
+          include: [
+            {
+              model: TypeActivite,
+              as: "typeActivite",
+              include: [
+                {
+                  model: Activite,
+                  as: "activite",
+                },
+              ],
+            },
+          ],
+        },
+        {
+          model: Client,
+          as: "client",
+        },
+      ],
+    });
+
+    res.status(200).json({
+      message: "Réservation d'activité mise à jour avec succès",
+      reservation: updatedReservation,
+    });
+  } catch (error) {
+    await transaction.rollback();
+    console.log(
+      "Erreur lors de la mise à jour de la réservation d'activité:",
+      error
+    );
+    res.status(500).json({
+      message:
+        error.message ||
+        "Erreur lors de la mise à jour de la réservation d'activité",
+    });
+  }
+};
+
 exports.update = async (req, res) => {
   const transaction = await sequelize.transaction();
 

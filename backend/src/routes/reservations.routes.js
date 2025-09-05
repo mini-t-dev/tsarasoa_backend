@@ -26,6 +26,11 @@ router.post(
   reservationsController.createActivityReservation
 );
 
+router.put(
+  "/reservations/activities/:id",
+  reservationsController.updateActivityReservation
+);
+
 // Update reservation
 router.put("/:id", reservationsController.update);
 
