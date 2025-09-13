@@ -227,3 +227,77 @@ exports.getBalance = async (req, res) => {
 // };
 
 // export.getStockMovements
+
+exports.getStats = async (req, res) => {
+  try {
+    const { annee, mois, jour, date_debut, date_fin } = req.query;
+    
+    let whereClause = {};
+    
+    // Si des dates spécifiques sont fournies
+    if (date_debut && date_fin) {
+      whereClause.date_transaction = {
+        [db.Sequelize.Op.between]: [new Date(date_debut), new Date(date_fin)]
+      };
+    } else {
+      // Sinon, utiliser les filtres individuels
+      const conditions = [];
+      
+      if (annee) {
+        conditions.push(db.Sequelize.where(
+          db.Sequelize.fn('YEAR', db.Sequelize.col('date_transaction')), 
+          annee
+        ));
+      }
+      
+      if (mois) {
+        conditions.push(db.Sequelize.where(
+          db.Sequelize.fn('MONTH', db.Sequelize.col('date_transaction')), 
+          mois
+        ));
+      }
+      
+      if (jour) {
+        conditions.push(db.Sequelize.where(
+          db.Sequelize.fn('DAY', db.Sequelize.col('date_transaction')), 
+          jour
+        ));
+      }
+      
+      if (conditions.length > 0) {
+        whereClause[db.Sequelize.Op.and] = conditions;
+      }
+    }
+
+    const transactions = await db.transaction.findAll({ where: whereClause });
+
+    // Calcul des stats (même logique que précédemment)
+    const stats = {
+      totalRevenue: 0,
+      totalExpenses: 0,
+      transactionCount: transactions.length,
+      averageTransaction: 0
+    };
+
+    transactions.forEach(transaction => {
+      const amount = parseFloat(transaction.montant);
+      if (['entree', 'vente', 'revenue'].includes(transaction.type)) {
+        stats.totalRevenue += amount;
+      } else if (['sortie', 'achat', 'expense'].includes(transaction.type)) {
+        stats.totalExpenses += amount;
+      }
+    });
+
+    stats.averageTransaction = stats.transactionCount > 0 
+      ? (stats.totalRevenue + stats.totalExpenses) / stats.transactionCount 
+      : 0;
+    
+    stats.netProfit = stats.totalRevenue - stats.totalExpenses;
+
+    res.json(stats);
+    
+  } catch (error) {
+    console.error('Error fetching accounting stats:', error);
+    res.status(500).json({ message: 'Erreur serveur: ' + error.message });
+  }
+};

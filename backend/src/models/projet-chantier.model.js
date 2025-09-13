@@ -1,9 +1,9 @@
 module.exports = (sequelize, Sequelize) => {
   const ProjetChantier = sequelize.define('projet_chantier', {
     id: {
-      type: Sequelize.INTEGER,
+      type: Sequelize.UUID,           // Changé de INTEGER à UUID
+      defaultValue: Sequelize.UUIDV4, // Génère automatiquement un UUID
       primaryKey: true,
-      autoIncrement: true,
       allowNull: false
     },
     name: {
@@ -29,11 +29,13 @@ module.exports = (sequelize, Sequelize) => {
     },
     startDate: {
       type: Sequelize.DATE,
-      allowNull: false
+      allowNull: false,
+      field: 'start_date'
     },
     endDate: {
       type: Sequelize.DATE,
       allowNull: false,
+      field: 'end_date',
       validate: {
         isAfterStartDate(value) {
           if (value <= this.startDate) {
@@ -84,8 +86,9 @@ module.exports = (sequelize, Sequelize) => {
     }
   }, {
     timestamps: true,
-    underscored: true
+    underscored: true,
+    tableName: 'projet_chantiers'
   });
 
   return ProjetChantier;
-}; 
+};

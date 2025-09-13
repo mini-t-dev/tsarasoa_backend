@@ -597,7 +597,7 @@ exports.getMaterialHistory = async (req, res) => {
 // Créer un nouveau projet
 exports.createProject = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-
+  
   try {
     const {
       name,
@@ -636,23 +636,23 @@ exports.createProject = async (req, res) => {
       });
     }
 
-    // Créer le projet
-    const project = await ProjetChantier.create(
-      {
-        name,
-        client,
-        location,
-        startDate,
-        endDate,
-        status: status || "planning",
-        progress: progress || 0,
-        budget,
-        spent: spent || 0,
-        manager,
-        description,
-      },
-      { transaction }
-    );
+    // Créer le projet SANS spécifier l'ID (laissez Sequelize gérer l'auto-increment)
+    const projectData = {
+      name,
+      client,
+      location,
+      startDate,
+      endDate,
+      status: status || "planning",
+      progress: progress || 0,
+      budget,
+      spent: spent || 0,
+      manager,
+      description,
+    };
+
+    // NE PAS inclure l'ID dans les données
+    const project = await ProjetChantier.create(projectData, { transaction });
 
     await transaction.commit();
 
@@ -671,7 +671,17 @@ exports.createProject = async (req, res) => {
       data: completeProject,
     });
   } catch (error) {
+    await transaction.rollback(); // IMPORTANT: Rollback en cas d'erreur
     console.error("Erreur lors de la création:", error);
+    
+    // Gestion spécifique des erreurs de contrainte unique
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({
+        message: "Un projet avec ces informations existe déjà",
+        error: "Conflit de données uniques"
+      });
+    }
+    
     res.status(500).json({
       message: "Erreur lors de la création du projet",
       error: error.message,
