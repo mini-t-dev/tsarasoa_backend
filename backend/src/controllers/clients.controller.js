@@ -23,12 +23,31 @@ exports.findAll = async (req, res) => {
       include: [
         {
           model: Reservation,
-          as: 'reservations', 
+          as: 'reservations',
           include: [
             {
               model: Chambre,
-              as: 'chambre', 
+              as: 'chambre',
               attributes: ['type', 'price']
+            },
+            {
+              model: db.ReservationActivite,
+              as: 'activites',
+              attributes: ['id', 'type_activite_id', 'createdAt', 'updatedAt'],
+              include: [
+                {
+                  model: db.TypeActivite,
+                  as: 'typeActivite',
+                  attributes: ['id', 'type', 'prix'],
+                  include: [
+                    {
+                      model: db.Activite,
+                      as: 'activite',
+                      attributes: ['id', 'nom']
+                    }
+                  ]
+                }
+              ]
             }
           ],
           attributes: ['id', 'date_debut', 'date_fin']
@@ -47,13 +66,23 @@ exports.findAll = async (req, res) => {
         const timeDiff = checkOut.getTime() - checkIn.getTime();
         const days = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)); // nombre de jours
         const pricePerDay = parseFloat(reservation.chambre?.price || '0');
-        const total = pricePerDay * days;
+        const roomTotal = pricePerDay * (isFinite(days) && days > 0 ? days : 0);
+
+        const activitiesTotal = (reservation.activites || []).reduce((sum, resAct) => {
+          const price = parseFloat(resAct?.typeActivite?.prix || 0);
+          return sum + (isNaN(price) ? 0 : price);
+        }, 0);
+
+        const total = roomTotal + activitiesTotal;
+
+        // Déterminer un libellé si pas de chambre: utiliser un libellé d'activité ou 'Activités'
+        const roomType = reservation.chambre?.type || (reservation.activites?.[0]?.typeActivite?.activite?.nom ? `Activités: ${reservation.activites[0].typeActivite.activite.nom}` : 'Activités');
 
         return {
           reservationId: reservation.id.toString(),
           checkIn: reservation.date_debut,
           checkOut: reservation.date_fin,
-          roomType: reservation.chambre?.type || '',
+          roomType,
           totalAmount: total,
         };
       }) || [];
