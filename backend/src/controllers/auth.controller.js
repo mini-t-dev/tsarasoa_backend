@@ -14,9 +14,14 @@ exports.register = async (req, res) => {
     if (userExists) {
       return res.status(400).json({ message: "Cet email est déjà utilisé" });
     }
-    const password = req.body.mot_de_passe || "000000";
+    // Exiger un mot de passe fourni par le client
+    if (!req.body.mot_de_passe || String(req.body.mot_de_passe).length < 6) {
+      return res
+        .status(400)
+        .json({ message: "Le mot de passe est requis (6+ caractères)" });
+    }
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(req.body.mot_de_passe, 10);
     // const hashedPassword = await bcrypt.hash("admin123", 10);
     console.log("Password hashed:", hashedPassword);
 
