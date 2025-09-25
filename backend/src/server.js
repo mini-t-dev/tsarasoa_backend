@@ -20,6 +20,7 @@ const corsOption = {
       process.env.NODE_ENV === "production"
         ? [
             "https://tsarasoa-lodge.vercel.app",
+            "https://tsarasoa.vercel.app",
             process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
           ].filter(Boolean)
         : [
