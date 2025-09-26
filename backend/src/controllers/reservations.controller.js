@@ -179,6 +179,7 @@ exports.createActivityReservation = async (req, res) => {
     const reservation = await Reservation.create(
       {
         client_id: client.id,
+        chambre_id: null,
         date_debut: data.dateActivite || new Date().toISOString().split("T")[0],
         date_fin: data.dateActivite || new Date().toISOString().split("T")[0],
         number_of_guests: data.numberOfGuests || 1,

@@ -5,18 +5,18 @@ module.exports = (sequelize, Sequelize) => {
     "transaction",
     {
       id: {
-        type: Sequelize.INTEGER,
+        type: DataTypes.INTEGER,
         primaryKey: true,
         autoIncrement: true,
       },
 
       type: {
-        type: Sequelize.ENUM("entree", "sortie"),
+        type: DataTypes.ENUM("entree", "sortie", "vente", "achat", "revenue", "expense"),
         allowNull: false,
       },
 
       module_id: {
-        type: Sequelize.INTEGER,
+        type: DataTypes.INTEGER,
         allowNull: true,
         references: {
           model: "modules",
@@ -25,28 +25,28 @@ module.exports = (sequelize, Sequelize) => {
       },
 
       montant: {
-        type: Sequelize.DECIMAL(10, 2),
+        type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
       },
 
       date_transaction: {
         type: DataTypes.DATE,
         allowNull: true,
-        defaultValue: Sequelize.NOW,
+        defaultValue: DataTypes.NOW,
       },
 
       modified_by: {
-        type: Sequelize.STRING,
+        type: DataTypes.STRING,
         allowNull: true,
       },
 
       description: {
-        type: Sequelize.TEXT,
+        type: DataTypes.TEXT,
         allowNull: true,
       },
 
       mode_paiement: {
-        type: Sequelize.ENUM(
+        type: DataTypes.ENUM(
           "MVola",
           "OrangeMoney",
           "espece",
@@ -57,6 +57,11 @@ module.exports = (sequelize, Sequelize) => {
         allowNull: false,
         defaultValue: "espece",
       },
+
+      reference: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      }
     },
     {
       tableName: "transactions",

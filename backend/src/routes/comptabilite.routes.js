@@ -20,5 +20,6 @@ router.get('/journal/:date', comptabiliteController.getJournalByDate);
 router.get('/recettes', comptabiliteController.getRecettes);
 router.get('/depenses', comptabiliteController.getDepenses);
 router.get('/balance', comptabiliteController.getBalance);
+router.get('/stats', comptabiliteController.getStats);
 
 module.exports = router; 

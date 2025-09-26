@@ -20,11 +20,13 @@ const corsOption = {
       process.env.NODE_ENV === "production"
         ? [
             "https://tsarasoa-lodge.vercel.app",
+            "https://tsarasoa.vercel.app",
             process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
           ].filter(Boolean)
         : [
             "http://localhost:5173",
             "http://localhost:5174",
+            "http://localhost:8080",
             "http://localhost:3000",
             "http://127.0.0.1:5173",
             process.env.CORS_ORIGIN,
@@ -219,6 +221,46 @@ const startServer = async () => {
       alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
       force: false, // Ne jamais utiliser force: true en production
     });
+
+    // Assurer que reservations.chambre_id est nullable et FK en ON DELETE SET NULL
+    async function ensureReservationChambreNullable() {
+      try {
+        console.log(
+          "🔧 Vérification/ajustement de reservations.chambre_id NULL + FK SET NULL"
+        );
+        await sequelize.query("SET FOREIGN_KEY_CHECKS = 0;");
+        await sequelize.query(
+          "ALTER TABLE `reservations` MODIFY `chambre_id` INT NULL;"
+        );
+        // Tenter de supprimer la contrainte si elle existe
+        try {
+          await sequelize.query(
+            "ALTER TABLE `reservations` DROP FOREIGN KEY `reservations_ibfk_66`;"
+          );
+        } catch (dropErr) {
+          console.log(
+            "ℹ️ Aucune contrainte reservations_ibfk_66 à supprimer (ok)"
+          );
+        }
+        await sequelize.query(
+          "ALTER TABLE `reservations` ADD CONSTRAINT `reservations_ibfk_66` FOREIGN KEY (`chambre_id`) REFERENCES `chambres`(`id`) ON UPDATE CASCADE ON DELETE SET NULL;"
+        );
+        await sequelize.query("SET FOREIGN_KEY_CHECKS = 1;");
+        console.log(
+          "✅ Schema ajusté: chambre_id est NULLABLE et FK en SET NULL"
+        );
+      } catch (schemaErr) {
+        console.error(
+          "⚠️ Impossible d'ajuster le schéma automatiquement:",
+          schemaErr?.message || schemaErr
+        );
+        try {
+          await sequelize.query("SET FOREIGN_KEY_CHECKS = 1;");
+        } catch {}
+      }
+    }
+
+    await ensureReservationChambreNullable();
 
     if (process.env.NODE_ENV === "development") {
       try {
