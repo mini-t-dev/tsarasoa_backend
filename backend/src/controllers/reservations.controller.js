@@ -71,9 +71,7 @@ exports.create = async (req, res) => {
         date_debut: data.checkIn,
         date_fin: data.checkOut,
         number_of_guests: data.numberOfGuests || 1,
-        // total_amount: data.totalAmount || 0,
         statut: "en_attente",
-        // special_requests: data.specialRequests || null,
         created_at: new Date(),
         updated_at: new Date(),
       },
@@ -81,7 +79,6 @@ exports.create = async (req, res) => {
     );
 
     // 7. Traiter les activités sélectionnées
-
     if (data.activities && data.activities.length > 0) {
       const reservationActivites = [];
 
