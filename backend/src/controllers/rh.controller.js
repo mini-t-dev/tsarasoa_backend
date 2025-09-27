@@ -1,14 +1,20 @@
 const db = require('../models');
+const { getIo } = require('../config/socket');
 const Employe = db.employes;
 const Pointage = db.pointages;
 const Conge = db.conges;
 const Avance = db.avances;
-const {Op} = db.Sequelize
+const { Op } = db.Sequelize
+const { getDashboardNotificationsData } = require('../service/dashboard.service');
+
 
 // Créer un nouvel employé
 exports.createEmploye = async (req, res) => {
   try {
     const employe = await Employe.create(req.body);
+    const dashboardData = await getDashboardNotificationsData();
+    const io = getIo();
+    io.emit("notification", dashboardData.notifications);
     res.status(201).json(employe);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -58,7 +64,7 @@ exports.deleteEmploye = async (req, res) => {
     if (!employe) {
       return res.status(404).json({ message: 'Employé non trouvé' });
     }
-    
+
     await employe.destroy();
     res.status(200).json({ message: 'Employé supprimé avec succès' });
   } catch (error) {
@@ -72,14 +78,14 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
   try {
     // Obtenir la date d'aujourd'hui au format YYYY-MM-DD
     const today = new Date().toISOString().split('T')[0];
-    
+
     const employes = await Employe.findAll({
       include: [{
         model: Pointage,
         where: {
           date: today
         },
-        required: false, 
+        required: false,
         attributes: ['id', 'date', 'heure_arrivee', 'heure_depart', 'commentaire']
       }],
       order: [['nom', 'ASC'], ['prenom', 'ASC']]
@@ -88,7 +94,7 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
     // Transformer les données pour ajouter les paramètres arrived et departed
     const employesWithStatus = employes.map(employe => {
       const employeData = employe.toJSON();
-      
+
       // Si l'employé a des pointages aujourd'hui
       if (employeData.pointages && employeData.pointages.length > 0) {
         employeData.pointages = employeData.pointages.map(pointage => ({
@@ -107,7 +113,7 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
           departed: false
         }];
       }
-      
+
       return employeData;
     });
 
@@ -122,6 +128,7 @@ exports.getEmployesWithTodayPointage = async (req, res) => {
 exports.createPointage = async (req, res) => {
   try {
     const pointage = await Pointage.create(req.body);
+    //io.emit("notification", dashboardData.notifications);
     res.status(201).json(pointage);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -188,9 +195,9 @@ exports.getAllPointages = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la récupération des pointages:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: 'Erreur lors de la récupération des pointages',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -200,7 +207,7 @@ exports.getPresenceStatistics = async (req, res) => {
   try {
     const today = new Date();
     const todayDate = today.toISOString().split('T')[0]; // Format YYYY-MM-DD
-    
+
     // Récupérer le nombre total d'employés actifs
     const totalEmployes = await Employe.count({
       where: {
@@ -223,7 +230,7 @@ exports.getPresenceStatistics = async (req, res) => {
     // Calculer les statistiques
     const presents = pointagesAujourdhui.filter(p => p.heure_arrivee !== null);
     const nombrePresents = presents.length;
-    
+
     // Compter les retards (arrivée après 8h00)
     const retards = presents.filter(p => {
       if (!p.heure_arrivee) return false;
@@ -237,9 +244,9 @@ exports.getPresenceStatistics = async (req, res) => {
 
     // Calculer les absences
     const nombreAbsents = totalEmployes - nombrePresents;
-    
+
     // Calculer le pourcentage de présence
-    const pourcentagePresence = totalEmployes > 0 ? 
+    const pourcentagePresence = totalEmployes > 0 ?
       Math.round((nombrePresents / totalEmployes) * 100) : 0;
 
     // Préparer la réponse
@@ -253,12 +260,12 @@ exports.getPresenceStatistics = async (req, res) => {
       },
       retards: {
         nombre: nombreRetards,
-        pourcentage: nombrePresents > 0 ? 
+        pourcentage: nombrePresents > 0 ?
           Math.round((nombreRetards / nombrePresents) * 100) : 0
       },
       absences: {
         nombre: nombreAbsents,
-        pourcentage: totalEmployes > 0 ? 
+        pourcentage: totalEmployes > 0 ?
           Math.round((nombreAbsents / totalEmployes) * 100) : 0
       },
       details: {
@@ -283,9 +290,9 @@ exports.getPresenceStatistics = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors du calcul des statistiques:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: 'Erreur lors du calcul des statistiques de présence',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -294,11 +301,11 @@ exports.getPresenceStatistics = async (req, res) => {
 exports.getPresenceStatisticsByDate = async (req, res) => {
   try {
     const { date } = req.params; // Format YYYY-MM-DD
-    
+
     // Validation de la date
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ 
-        message: 'Format de date invalide. Utilisez YYYY-MM-DD' 
+      return res.status(400).json({
+        message: 'Format de date invalide. Utilisez YYYY-MM-DD'
       });
     }
 
@@ -324,7 +331,7 @@ exports.getPresenceStatisticsByDate = async (req, res) => {
     // Calculer les statistiques (même logique que pour aujourd'hui)
     const presents = pointagesDate.filter(p => p.heure_arrivee !== null);
     const nombrePresents = presents.length;
-    
+
     const retards = presents.filter(p => {
       if (!p.heure_arrivee) return false;
       const heureArrivee = p.heure_arrivee.split(':');
@@ -335,7 +342,7 @@ exports.getPresenceStatisticsByDate = async (req, res) => {
     const nombreRetards = retards.length;
 
     const nombreAbsents = totalEmployes - nombrePresents;
-    const pourcentagePresence = totalEmployes > 0 ? 
+    const pourcentagePresence = totalEmployes > 0 ?
       Math.round((nombrePresents / totalEmployes) * 100) : 0;
 
     const statistiques = {
@@ -348,12 +355,12 @@ exports.getPresenceStatisticsByDate = async (req, res) => {
       },
       retards: {
         nombre: nombreRetards,
-        pourcentage: nombrePresents > 0 ? 
+        pourcentage: nombrePresents > 0 ?
           Math.round((nombreRetards / nombrePresents) * 100) : 0
       },
       absences: {
         nombre: nombreAbsents,
-        pourcentage: totalEmployes > 0 ? 
+        pourcentage: totalEmployes > 0 ?
           Math.round((nombreAbsents / totalEmployes) * 100) : 0
       },
       details: {
@@ -378,9 +385,9 @@ exports.getPresenceStatisticsByDate = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors du calcul des statistiques:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: 'Erreur lors du calcul des statistiques de présence',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -398,14 +405,14 @@ exports.createConge = async (req, res) => {
     const today = new Date();
 
     if (startDate < today) {
-      return res.status(400).json({ 
-        message: "La date de début ne peut pas être antérieure à aujourd'hui" 
+      return res.status(400).json({
+        message: "La date de début ne peut pas être antérieure à aujourd'hui"
       });
     }
 
     if (endDate <= startDate) {
-      return res.status(400).json({ 
-        message: "La date de fin doit être postérieure à la date de début" 
+      return res.status(400).json({
+        message: "La date de fin doit être postérieure à la date de début"
       });
     }
 
@@ -432,8 +439,8 @@ exports.createConge = async (req, res) => {
     });
 
     if (overlappingLeaves.length > 0) {
-      return res.status(400).json({ 
-        message: "Il existe déjà un congé sur cette période" 
+      return res.status(400).json({
+        message: "Il existe déjà un congé sur cette période"
       });
     }
 
@@ -453,7 +460,7 @@ exports.createConge = async (req, res) => {
         as: 'employe'
       }]
     });
-
+     //io.emit("notification", dashboardData.notifications);
     res.status(201).json(congeWithEmployee);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -535,19 +542,19 @@ exports.getCongesByEmploye = async (req, res) => {
 exports.approveConge = async (req, res) => {
   try {
     const conge = await Conge.findByPk(req.params.id);
-    
+
     if (!conge) {
       return res.status(404).json({ message: 'Congé non trouvé' });
     }
 
     if (conge.statut !== 'en_attente') {
-      return res.status(400).json({ 
-        message: 'Seuls les congés en attente peuvent être approuvés' 
+      return res.status(400).json({
+        message: 'Seuls les congés en attente peuvent être approuvés'
       });
     }
 
     await conge.update({ statut: 'approuve' });
-    
+
     const updatedConge = await Conge.findByPk(req.params.id, {
       include: [{
         model: Employe,
@@ -566,22 +573,22 @@ exports.rejectConge = async (req, res) => {
   try {
     const { motif_refus } = req.body;
     const conge = await Conge.findByPk(req.params.id);
-    
+
     if (!conge) {
       return res.status(404).json({ message: 'Congé non trouvé' });
     }
 
     if (conge.statut !== 'en_attente') {
-      return res.status(400).json({ 
-        message: 'Seuls les congés en attente peuvent être refusés' 
+      return res.status(400).json({
+        message: 'Seuls les congés en attente peuvent être refusés'
       });
     }
 
-    await conge.update({ 
+    await conge.update({
       statut: 'refuse',
       commentaire: motif_refus ? `${conge.commentaire ? conge.commentaire + ' - ' : ''}Motif de refus: ${motif_refus}` : conge.commentaire
     });
-    
+
     const updatedConge = await Conge.findByPk(req.params.id, {
       include: [{
         model: Employe,
@@ -599,20 +606,20 @@ exports.rejectConge = async (req, res) => {
 exports.updateConge = async (req, res) => {
   try {
     const conge = await Conge.findByPk(req.params.id);
-    
+
     if (!conge) {
       return res.status(404).json({ message: 'Congé non trouvé' });
     }
 
     // Seuls les congés en attente peuvent être modifiés
     if (conge.statut !== 'en_attente') {
-      return res.status(400).json({ 
-        message: 'Seuls les congés en attente peuvent être modifiés' 
+      return res.status(400).json({
+        message: 'Seuls les congés en attente peuvent être modifiés'
       });
     }
 
     await conge.update(req.body);
-    
+
     const updatedConge = await Conge.findByPk(req.params.id, {
       include: [{
         model: Employe,
@@ -630,15 +637,15 @@ exports.updateConge = async (req, res) => {
 exports.deleteConge = async (req, res) => {
   try {
     const conge = await Conge.findByPk(req.params.id);
-    
+
     if (!conge) {
       return res.status(404).json({ message: 'Congé non trouvé' });
     }
 
     // Seuls les congés en attente ou refusés peuvent être supprimés
     if (conge.statut === 'approuve') {
-      return res.status(400).json({ 
-        message: 'Les congés approuvés ne peuvent pas être supprimés' 
+      return res.status(400).json({
+        message: 'Les congés approuvés ne peuvent pas être supprimés'
       });
     }
 
@@ -751,13 +758,13 @@ exports.getEmployeStats = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
-}; 
+};
 
 exports.getHROverview = async (req, res) => {
   try {
     const today = new Date();
     const todayDate = today.toISOString().split('T')[0]; // Format YYYY-MM-DD
-    
+
     // 1. Statistiques générales
     // Nombre total d'employés actifs
     const totalEmployes = await Employe.count({
@@ -821,7 +828,7 @@ exports.getHROverview = async (req, res) => {
     const getTimeAgo = (date) => {
       const now = new Date();
       const diffInMinutes = Math.floor((now - new Date(date)) / (1000 * 60));
-      
+
       if (diffInMinutes < 60) {
         return `Il y a ${diffInMinutes}min`;
       } else if (diffInMinutes < 1440) { // moins de 24h
@@ -928,9 +935,9 @@ exports.getHROverview = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la récupération de l\'overview RH:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: 'Erreur lors de la récupération des données RH',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -977,9 +984,9 @@ exports.getCongesEnAttente = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la récupération des congés en attente:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: 'Erreur lors de la récupération des congés en attente',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -1025,7 +1032,7 @@ exports.getEmployeeStatistique = async (req, res) => {
     const joursOuvrables = getBusinessDays(startMonth, endMonth);
     const joursPresents = pointages.length;
     const tauxPresence = joursOuvrables > 0 ? (joursPresents / joursOuvrables * 100).toFixed(2) : 0;
-    
+
     let heuresTravail = 0;
     let retards = 0;
     const heureDebutNormale = '08:00:00';
@@ -1057,7 +1064,7 @@ exports.getEmployeeStatistique = async (req, res) => {
 function getBusinessDays(startDate, endDate) {
   let count = 0;
   const current = new Date(startDate);
-  
+
   while (current <= endDate) {
     const dayOfWeek = current.getDay();
     if (dayOfWeek !== 0 && dayOfWeek !== 6) {
@@ -1073,7 +1080,7 @@ function getBusinessDays(startDate, endDate) {
 exports.searchEmploye = async (req, res) => {
   try {
     const { q } = req.query;
-    
+
     if (!q || q.length < 2) {
       return res.status(400).json({ message: 'Le terme de recherche doit contenir au moins 2 caractères' });
     }
