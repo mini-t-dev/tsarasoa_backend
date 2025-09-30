@@ -10,7 +10,7 @@ module.exports = (sequelize, Sequelize) => {
       defaultValue:DataTypes.UUIDV4
     },
     projectId: {
-      type: Sequelize.INTEGER,
+      type: Sequelize.UUID,
       allowNull: false,
       references: {
         model: 'projet_chantiers',
@@ -19,7 +19,7 @@ module.exports = (sequelize, Sequelize) => {
       onDelete: 'CASCADE'
     },
     materialId: {
-      type: Sequelize.INTEGER,
+      type: Sequelize.UUID,
       allowNull: false,
       references: {
         model: 'materiaux',

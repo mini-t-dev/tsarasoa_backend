@@ -46,7 +46,7 @@ module.exports = (sequelize, Sequelize) => {
         },
       },
       projectId: {
-        type: Sequelize.INTEGER,
+        type: Sequelize.UUID,
         allowNull: true,
         onUpdate: "CASCADE",
         onDelete: "SET NULL",
