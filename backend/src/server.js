@@ -5,14 +5,10 @@ const morgan = require("morgan");
 const dotenv = require("dotenv");
 const { sequelize } = require("./models");
 const db = require("./models");
-<<<<<<< HEAD
-
 const path = require("path");
 
-=======
 const http = require("http");
 const { init } = require("./config/socket");
->>>>>>> 3451c9271f6335921cb114e5ebcdb4b26d3f0fad
 // Load environment variables
 dotenv.config();
 
@@ -31,7 +27,6 @@ const corsOption = {
             process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
           ].filter(Boolean)
         : [
-<<<<<<< HEAD
             "http://localhost:5173",
             "http://localhost:5174",
             "http://localhost:8080",
@@ -40,15 +35,6 @@ const corsOption = {
             "http://127.0.0.1:5173",
             process.env.CORS_ORIGIN,
           ].filter(Boolean);
-=======
-          "http://localhost:5173",
-          "http://localhost:5174",
-          "http://localhost:8080",
-          "http://localhost:3000",
-          "http://127.0.0.1:5173",
-          process.env.CORS_ORIGIN,
-        ].filter(Boolean);
->>>>>>> 3451c9271f6335921cb114e5ebcdb4b26d3f0fad
 
     console.log(`🔍 Vérification CORS - Origin: ${origin}`);
     console.log(`📋 Origines autorisées:`, allowedOrigins);
@@ -278,7 +264,7 @@ const startServer = async () => {
         );
         try {
           await sequelize.query("SET FOREIGN_KEY_CHECKS = 1;");
-        } catch { }
+        } catch {}
       }
     }
 
