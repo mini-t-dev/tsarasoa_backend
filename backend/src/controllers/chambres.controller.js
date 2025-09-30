@@ -6,18 +6,27 @@ const Reservation = db.reservations;
 // Créer une nouvelle chambre
 exports.create = async (req, res) => {
   try {
-    const newChambre = await Chambre.create(req.body);
+    console.log("BODY:", req.body);
+    console.log("FILE:", req.file);
+
+    const newChambre = await Chambre.create({
+      number: req.body.number,
+      type: req.body.type,
+      capacity: req.body.capacity,
+      price: req.body.price,
+      statut: req.body.statut,
+      description: req.body.description,
+      image: req.file ? `/uploads/${req.file.filename}` : null,
+    });
+
     res.status(201).json(newChambre);
   } catch (error) {
-    console.log("erreur", error);
+    console.error("Erreur:", error);
     res.status(500).json({
-      message:
-        error.message ||
-        "Une erreur est survenue lors de la création de la chambre",
+      message: error.message || "Erreur lors de la création de la chambre",
     });
   }
 };
-
 // Récupérer toutes les chambres
 exports.findAll = async (req, res) => {
   try {
@@ -251,9 +260,12 @@ exports.update = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const [updated] = await Chambre.update(req.body, {
-      where: { id },
-    });
+    const [updated] = await Chambre.update(
+      { ...req.body, image: req.file ? `/uploads/${req.file.filename}` : null },
+      {
+        where: { id },
+      }
+    );
 
     if (updated === 0) {
       return res

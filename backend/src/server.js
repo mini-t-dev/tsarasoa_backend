@@ -6,6 +6,8 @@ const dotenv = require("dotenv");
 const { sequelize } = require("./models");
 const db = require("./models");
 
+const path = require("path");
+
 // Load environment variables
 dotenv.config();
 
@@ -27,6 +29,7 @@ const corsOption = {
             "http://localhost:5173",
             "http://localhost:5174",
             "http://localhost:8080",
+            "http://localhost:8082",
             "http://localhost:3000",
             "http://127.0.0.1:5173",
             process.env.CORS_ORIGIN,
@@ -91,6 +94,8 @@ app.use("/api/module", require("./routes/module.routes"));
 app.use("/api/dashboard", require("./routes/dashboard.route"));
 app.use("/api/calendrier", require("./routes/calendrier.routes"));
 app.use("/api/bar", require("./routes/bar.route"));
+
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 // Root route
 app.get("/", (req, res) => {

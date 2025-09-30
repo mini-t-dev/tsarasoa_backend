@@ -1,7 +1,8 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 // const { verifyToken, isAdmin } = require('../middlewares/auth.middleware');
-const chambresController = require('../controllers/chambres.controller');
+const chambresController = require("../controllers/chambres.controller");
+const upload = require("../config/multerConfig");
 
 // Apply authentication middleware to all routes except GET routes for available information
 // router.use('/available', (req, res, next) => next());
@@ -15,25 +16,34 @@ const chambresController = require('../controllers/chambres.controller');
 // });
 
 // Get all rooms
-router.get('/', chambresController.findAll);
+router.get("/", chambresController.findAll);
 
 // Get available rooms for a date range
-router.get('/available', chambresController.findAvailable);
+router.get("/available", chambresController.findAvailable);
 
 // Get room by ID
-router.get('/:id', chambresController.findOne);
+router.get("/:id", chambresController.findOne);
 
 //get chanmbre libre
-router.post('/libre', chambresController.findChambresLibres);
+router.post("/libre", chambresController.findChambresLibres);
 
 // Admin protected routes
 // Create a new room
-router.post('/',  chambresController.create);
+router.post(
+  "/",
+  (req, res, next) => {
+    console.log("Headers:", req.headers);
+    console.log("Content-Type:", req.headers["content-type"]);
+    next();
+  },
+  upload.single("image"),
+  chambresController.create
+);
 
 // Update room
-router.put('/:id', chambresController.update);
+router.put("/:id", upload.single("image"), chambresController.update);
 
 // Delete room
-router.delete('/:id', chambresController.delete);
+router.delete("/:id", chambresController.delete);
 
-module.exports = router; 
+module.exports = router;
