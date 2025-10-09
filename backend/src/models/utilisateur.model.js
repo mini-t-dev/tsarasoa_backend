@@ -31,7 +31,8 @@ module.exports = (sequelize, Sequelize) => {
           "cuisine",
           "chantier",
           "bar",
-          "rh"
+          "rh",
+          "comptabilite" // ligne ajouter ici
         ),
         defaultValue: "reception",
       },

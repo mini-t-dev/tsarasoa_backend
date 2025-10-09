@@ -33,6 +33,7 @@ exports.findAll = async (req, res) => {
     const chambres = await Chambre.findAll();
     res.status(200).json(chambres);
   } catch (error) {
+    console.error("Erreur lors de la récupération des chambres :", error)
     res.status(500).json({
       message:
         error.message ||
