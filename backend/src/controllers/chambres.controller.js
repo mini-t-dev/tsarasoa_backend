@@ -1,5 +1,6 @@
 const db = require("../models");
 const Chambre = db.chambres;
+const ChambreTarif = db.ChambreTarif;
 const { Op } = db.Sequelize;
 const Reservation = db.reservations;
 
@@ -13,11 +14,34 @@ exports.create = async (req, res) => {
       number: req.body.number,
       type: req.body.type,
       capacity: req.body.capacity,
-      price: req.body.price,
       statut: req.body.statut,
       description: req.body.description,
       image: req.file ? `/uploads/${req.file.filename}` : null,
     });
+
+    // Créer des tarifs de saison si fournis
+    if (req.body.high_season_price || req.body.low_season_price) {
+      const tarifs = [];
+      if (req.body.high_season_price) {
+        tarifs.push({
+          chambre_id: newChambre.id,
+          saison: "high",
+          prix: req.body.high_season_price,
+          actif: req.body.active_season === "high",
+        });
+      }
+      if (req.body.low_season_price) {
+        tarifs.push({
+          chambre_id: newChambre.id,
+          saison: "low",
+          prix: req.body.low_season_price,
+          actif: req.body.active_season === "low",
+        });
+      }
+      if (tarifs.length > 0) {
+        await ChambreTarif.bulkCreate(tarifs, { updateOnDuplicate: ["prix"] });
+      }
+    }
 
     res.status(201).json(newChambre);
   } catch (error) {
@@ -30,7 +54,7 @@ exports.create = async (req, res) => {
 // Récupérer toutes les chambres
 exports.findAll = async (req, res) => {
   try {
-    const chambres = await Chambre.findAll();
+    const chambres = await Chambre.findAll({ include: [{ model: ChambreTarif, as: "tarifs" }] });
     res.status(200).json(chambres);
   } catch (error) {
     console.error("Erreur lors de la récupération des chambres :", error)
@@ -129,7 +153,7 @@ exports.findChambresLibres = async (req, res) => {
 
     // Trouver toutes les chambres disponibles (non occupées et statut 'available')
     const chambresLibres = await Chambre.findAll({
-      attributes: ["id", "number", "type", "capacity", "price"],
+      attributes: ["id", "number", "type", "capacity"],
       where: {
         id: {
           [Op.notIn]:
@@ -238,7 +262,7 @@ exports.findOne = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const chambre = await Chambre.findByPk(id);
+    const chambre = await Chambre.findByPk(id, { include: [{ model: ChambreTarif, as: "tarifs" }] });
 
     if (!chambre) {
       return res
@@ -272,6 +296,34 @@ exports.update = async (req, res) => {
       return res
         .status(404)
         .json({ message: `Chambre avec ID=${id} non trouvée` });
+    }
+
+    // Mettre à jour/Créer tarifs de saison si fournis
+    if (req.body.high_season_price || req.body.low_season_price) {
+      const operations = [];
+      if (req.body.high_season_price) {
+        operations.push(
+          ChambreTarif.upsert({
+            chambre_id: Number(id),
+            saison: "high",
+            prix: req.body.high_season_price,
+            actif: req.body.active_season === "high",
+          })
+        );
+      }
+      if (req.body.low_season_price) {
+        operations.push(
+          ChambreTarif.upsert({
+            chambre_id: Number(id),
+            saison: "low",
+            prix: req.body.low_season_price,
+            actif: req.body.active_season === "low",
+          })
+        );
+      }
+      if (operations.length > 0) {
+        await Promise.all(operations);
+      }
     }
 
     res.status(200).json({ message: "Chambre mise à jour avec succès" });

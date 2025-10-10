@@ -46,4 +46,26 @@ router.put("/:id", upload.single("image"), chambresController.update);
 // Delete room
 router.delete("/:id", chambresController.delete);
 
+// Activer une saison globalement (toutes les chambres): body { saison: 'high' | 'low' }
+router.post("/season/activate", async (req, res) => {
+  try {
+    const { saison } = req.body;
+    if (!saison || !["high", "low"].includes(saison)) {
+      return res.status(400).json({ message: "Paramètre 'saison' invalide" });
+    }
+    const db = require("../models");
+    // Désactiver toutes
+    await db.ChambreTarif.update({ actif: false }, { where: {} });
+    // Activer la saison choisie
+    const [affected] = await db.ChambreTarif.update(
+      { actif: true },
+      { where: { saison } }
+    );
+    return res.status(200).json({ message: "Saison activée", saison, affected });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "Erreur lors de l'activation de la saison" });
+  }
+});
+
 module.exports = router;
