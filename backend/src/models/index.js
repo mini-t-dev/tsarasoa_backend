@@ -69,6 +69,9 @@ db.MaintenanceRecord = require("./tools-maintenantce.model.js")(
   Sequelize
 );
 
+// Saison tarifs par chambre
+db.ChambreTarif = require("./chambre-tarif.model.js")(sequelize, Sequelize);
+
 db.module = require("./module.model.js")(sequelize, Sequelize);
 db.restriction = require("./restriction.model.js")(sequelize, Sequelize);
 
@@ -97,6 +100,17 @@ db.bar_supply_request = require("./bar-supply-request.model.js")(
   sequelize,
   Sequelize
 );
+
+// Associations
+db.chambres.hasMany(db.ChambreTarif, {
+  foreignKey: "chambre_id",
+  as: "tarifs",
+  onDelete: "CASCADE",
+});
+db.ChambreTarif.belongsTo(db.chambres, {
+  foreignKey: "chambre_id",
+  as: "chambre",
+});
 
 db.commentaire = require("./commentaire.model.js")(sequelize, Sequelize);
 

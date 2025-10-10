@@ -16,9 +16,7 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.ENUM("available", "occupied", "maintenance"),
       defaultValue: "available",
     },
-    price: {
-      type: Sequelize.DECIMAL(10, 2),
-    },
+    // price removed; prices are managed in chambre_tarifs by season
     image: {
       type: Sequelize.STRING,
       allowNull: true,
