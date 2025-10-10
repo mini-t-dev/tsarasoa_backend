@@ -98,6 +98,8 @@ db.bar_supply_request = require("./bar-supply-request.model.js")(
   Sequelize
 );
 
+db.commentaire = require("./commentaire.model.js")(sequelize, Sequelize);
+
 // Define associations
 // Utilisateurs - DemandesStock
 // db.utilisateurs.hasMany(db.demandesStock, {
