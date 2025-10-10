@@ -9,6 +9,9 @@ const ReservationActivite = db.ReservationActivite;
 const { Op } = db.Sequelize;
 const sequelize = db.sequelize;
 
+const nodemailer = require("nodemailer");
+require("dotenv").config();
+
 const Transaction = db.transaction;
 const moment = require("moment");
 
@@ -78,6 +81,20 @@ exports.create = async (req, res) => {
       { transaction }
     );
 
+    const html = reservationTemplate({
+      client,
+      reservation,
+      confirmationNumber,
+    });
+
+    // if (reservation.source === "site") {
+    await sendReservationMail(
+      "adrianina59@gmail.com",
+      "Confirmation de votre réservation",
+      html
+    );
+    // }
+
     // 7. Traiter les activités sélectionnées
     if (data.activities && data.activities.length > 0) {
       const reservationActivites = [];
@@ -139,6 +156,50 @@ exports.create = async (req, res) => {
     });
   }
 };
+
+const transporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
+  auth: {
+    user: "andrianina.sedranotahina@gmail.com",
+    pass: "oaba gbdt zxop dbly",
+  },
+});
+
+async function sendReservationMail(to, subject, htmlContent) {
+  try {
+    const info = await transporter.sendMail({
+      from: `"Tsarasoa Lodge" <${process.env.FROM_EMAIL}>`,
+      to,
+      subject,
+      html: htmlContent,
+    });
+    console.log("E-mail envoyé :", info.messageId);
+  } catch (error) {
+    console.error("Erreur d'envoi :", error);
+  }
+}
+
+function reservationTemplate({ client, reservation, confirmationNumber }) {
+  return `
+    <html>
+      <body style="font-family: Arial, sans-serif;">
+        <h2 style="color: #2b3d52;">Confirmation de Réservation</h2>
+        <p>Bonjour ${client.prenom} ${client.nom},</p>
+        <p>Merci pour votre réservation au <b>Tsarasoa Lodge</b>.</p>
+        <p>Voici les détails :</p>
+        <ul>
+          <li><b>Numéro de confirmation :</b> ${confirmationNumber}</li>
+          <li><b>Chambre :</b> ${reservation.chambre_id}</li>
+          <li><b>Arrivée :</b> ${reservation.date_debut}</li>
+          <li><b>Départ :</b> ${reservation.date_fin}</li>
+        </ul>
+        <p>À bientôt,<br>L’équipe Tsarasoa Lodge</p>
+      </body>
+    </html>
+  `;
+}
 
 exports.createActivityReservation = async (req, res) => {
   const transaction = await sequelize.transaction();
