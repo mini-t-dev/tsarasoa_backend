@@ -225,10 +225,15 @@ const startServer = async () => {
     }
 
     // Sync database
-    console.log("🔄 Synchronisation de la base de données...");
+    const enableAlter =
+      process.env.SEQUELIZE_ALTER === "true" ||
+      process.env.NODE_ENV === "development";
+    console.log(
+      `🔄 Synchronisation de la base de données... (alter=${enableAlter ? "ON" : "OFF"}, force=false)`
+    );
     await sequelize.sync({
-      // alter: process.env.NODE_ENV === "development", // alter en dev, pas en prod
-      force: false, // Ne jamais utiliser force: true en production
+      alter: enableAlter, // Active la mise à jour automatique du schéma en dev ou si SEQUELIZE_ALTER=true
+      force: false,
     });
 
     // Assurer que reservations.chambre_id est nullable et FK en ON DELETE SET NULL
