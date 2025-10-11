@@ -87,13 +87,13 @@ exports.create = async (req, res) => {
       confirmationNumber,
     });
 
-    // if (reservation.source === "site") {
-    await sendReservationMail(
-      "adrianina59@gmail.com",
-      "Confirmation de votre réservation",
-      html
-    );
-    // }
+    if (data.source === "site") {
+      await sendReservationMail(
+        "adrianina59@gmail.com",
+        "Confirmation de votre réservation",
+        html
+      );
+    }
 
     // 7. Traiter les activités sélectionnées
     if (data.activities && data.activities.length > 0) {
@@ -181,21 +181,183 @@ async function sendReservationMail(to, subject, htmlContent) {
   }
 }
 
-function reservationTemplate({ client, reservation, confirmationNumber }) {
+function reservationTemplate({
+  client,
+  reservation,
+  confirmationNumber,
+  chambre,
+}) {
   return `
+    <!DOCTYPE html>
     <html>
-      <body style="font-family: Arial, sans-serif;">
-        <h2 style="color: #2b3d52;">Confirmation de Réservation</h2>
-        <p>Bonjour ${client.prenom} ${client.nom},</p>
-        <p>Merci pour votre réservation au <b>Tsarasoa Lodge</b>.</p>
-        <p>Voici les détails :</p>
-        <ul>
-          <li><b>Numéro de confirmation :</b> ${confirmationNumber}</li>
-          <li><b>Chambre :</b> ${reservation.chambre_id}</li>
-          <li><b>Arrivée :</b> ${reservation.date_debut}</li>
-          <li><b>Départ :</b> ${reservation.date_fin}</li>
-        </ul>
-        <p>À bientôt,<br>L’équipe Tsarasoa Lodge</p>
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px;">
+        <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          
+          <!-- Header -->
+          <div style="background-color: #2b3d52; color: #ffffff; padding: 30px 20px; text-align: center;">
+            <h1 style="margin: 0; font-size: 24px;">🔔 Nouvelle Réservation</h1>
+            <p style="margin: 10px 0 0 0; font-size: 14px; opacity: 0.9;">Réservation effectuée depuis le site web</p>
+          </div>
+          
+          <!-- Content -->
+          <div style="padding: 30px 20px;">
+            <p style="color: #333; font-size: 16px; margin: 0 0 20px 0;">
+              Bonjour,
+            </p>
+            <p style="color: #333; font-size: 16px; margin: 0 0 30px 0;">
+              Une nouvelle réservation vient d'être enregistrée sur le site du <b>Tsarasoa Lodge</b>.
+            </p>
+            
+            <!-- Confirmation Number Box -->
+            <div style="background-color: #f8f9fa; border-left: 4px solid #2b3d52; padding: 15px; margin-bottom: 25px;">
+              <p style="margin: 0; color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Numéro de confirmation</p>
+              <p style="margin: 5px 0 0 0; color: #2b3d52; font-size: 24px; font-weight: bold;">${confirmationNumber}</p>
+            </div>
+            
+            <!-- Reservation Details -->
+            <div style="margin-bottom: 30px;">
+              <h3 style="color: #2b3d52; font-size: 18px; margin: 0 0 15px 0; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px;">
+                📋 Détails de la réservation
+              </h3>
+              
+              <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666; width: 40%;">
+                    <b>Statut</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    <span style="background-color: #ffc107; color: #000; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">
+                      EN ATTENTE
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666;">
+                    <b>Chambre</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    ${chambre?.nom || `Chambre #${reservation.chambre_id}`}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666;">
+                    <b>Date d'arrivée</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    ${new Date(reservation.date_debut).toLocaleDateString(
+                      "fr-FR",
+                      {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666;">
+                    <b>Date de départ</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    ${new Date(reservation.date_fin).toLocaleDateString(
+                      "fr-FR",
+                      {
+                        weekday: "long",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 12px 0; color: #666;">
+                    <b>Nombre de personnes</b>
+                  </td>
+                  <td style="padding: 12px 0; color: #333;">
+                    ${reservation.number_of_guests} personne(s)
+                  </td>
+                </tr>
+              </table>
+            </div>
+            
+            <!-- Client Details -->
+            <div style="margin-bottom: 30px;">
+              <h3 style="color: #2b3d52; font-size: 18px; margin: 0 0 15px 0; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px;">
+                👤 Informations client
+              </h3>
+              
+              <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666; width: 40%;">
+                    <b>Nom complet</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    ${client.prenom} ${client.nom}
+                  </td>
+                </tr>
+                ${
+                  client.mail
+                    ? `
+                <tr>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #666;">
+                    <b>Email</b>
+                  </td>
+                  <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
+                    <a href="mailto:${client.mail}" style="color: #2b3d52; text-decoration: none;">${client.mail}</a>
+                  </td>
+                </tr>
+                `
+                    : ""
+                }
+                ${
+                  client.telephone
+                    ? `
+                <tr>
+                  <td style="padding: 12px 0; color: #666;">
+                    <b>Téléphone</b>
+                  </td>
+                  <td style="padding: 12px 0; color: #333;">
+                    <a href="tel:${client.telephone}" style="color: #2b3d52; text-decoration: none;">${client.telephone}</a>
+                  </td>
+                </tr>
+                `
+                    : ""
+                }
+              </table>
+            </div>
+            
+            <!-- Action Required -->
+            <div style="background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 15px; margin-bottom: 20px;">
+              <p style="margin: 0; color: #856404; font-size: 14px;">
+                ⚠️ <b>Action requise :</b> Veuillez confirmer ou traiter cette réservation dans le système de gestion.
+              </p>
+            </div>
+            
+          </div>
+          
+          <!-- Footer -->
+          <div style="background-color: #f8f9fa; padding: 20px; text-align: center; border-top: 1px solid #e0e0e0;">
+            <p style="margin: 0; color: #666; font-size: 12px;">
+              Cet email a été généré automatiquement par le système de réservation du Tsarasoa Lodge
+            </p>
+            <p style="margin: 10px 0 0 0; color: #999; font-size: 11px;">
+              ${new Date().toLocaleDateString("fr-FR", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          </div>
+          
+        </div>
       </body>
     </html>
   `;
