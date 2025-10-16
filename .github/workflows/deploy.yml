@@ -31,34 +31,45 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           
-          # Ajouter le host aux known_hosts
-          ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
+          # Ajouter le host aux known_hosts avec timeout
+          ssh-keyscan -T 10 -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+          
+          # Attendre un peu
+          sleep 2
+          
+          # Test de connexion SSH
+          echo "🔍 Test de connexion SSH..."
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "echo '✅ Connexion SSH OK'"
+          
+          # Attendre avant rsync
+          sleep 2
           
           # Créer les dossiers de destination sur le VPS
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "mkdir -p /home/lucas/projets/tsarasoa"
+          echo "📁 Création des dossiers..."
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            "mkdir -p /home/lucas/projets/tsarasoa/backend"
           
-          # Synchroniser le dossier backend/
+          # Attendre avant rsync
+          sleep 2
+          
+          # Préparer les fichiers à synchroniser localement
+          echo "📦 Préparation des fichiers..."
+          mkdir -p /tmp/deploy
+          cp -r backend /tmp/deploy/
+          cp docker-compose.yml /tmp/deploy/ 2>/dev/null || true
+          cp deploy.sh /tmp/deploy/backend/ 2>/dev/null || true
+          cp .env.example /tmp/deploy/backend/ 2>/dev/null || true
+          
+          # UNE SEULE synchronisation rsync
+          echo "🚀 Synchronisation en cours..."
           rsync -avz --delete \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=10" \
             --exclude 'node_modules' \
             --exclude '.env' \
-            backend/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
-          
-          # Synchroniser docker-compose.yml à la racine
-          rsync -avz \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            docker-compose.yml ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
-          
-          # Synchroniser deploy.sh à la racine du backend
-          rsync -avz \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            deploy.sh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
-          
-          # Synchroniser .env.example (si existe)
-          rsync -avz --ignore-missing-args \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            .env.example ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
+            --timeout=300 \
+            /tmp/deploy/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
           
           echo "✅ Fichiers synchronisés"
 
