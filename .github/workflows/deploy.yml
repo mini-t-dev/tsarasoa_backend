@@ -36,34 +36,29 @@ jobs:
           
           # Créer les dossiers de destination sur le VPS
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "mkdir -p /home/lucas/projets/tsarasoa/mysql/init"
+            "mkdir -p /home/lucas/projets/tsarasoa"
           
           # Synchroniser le dossier backend/
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
             --exclude 'node_modules' \
             --exclude '.env' \
-            backend ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+            backend/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
           
           # Synchroniser docker-compose.yml à la racine
           rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
             docker-compose.yml ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
           
-          # Synchroniser deploy.sh à la racine
+          # Synchroniser deploy.sh à la racine du backend
           rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            deploy.sh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+            deploy.sh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
           
           # Synchroniser .env.example (si existe)
           rsync -avz --ignore-missing-args \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            .env.example ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
-          
-          # Synchroniser le script SQL d'initialisation
-          rsync -avz --ignore-missing-args \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            mysql/init/init.sql ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/mysql/init/
+            .env.example ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
           
           echo "✅ Fichiers synchronisés"
 
@@ -143,7 +138,7 @@ jobs:
           echo "╚════════════════════════════════════════╝"
           echo "📋 Vérifiez les logs ci-dessus"
           echo "💡 Conseils de dépannage:"
-          echo "   - Vérifiez que Dockerfile existe à la racine du repo"
+          echo "   - Vérifiez que Dockerfile existe dans le dossier backend/"
           echo "   - Vérifiez que deploy.sh existe à la racine du repo"
           echo "   - Vérifiez les permissions sur le VPS"
           echo "   - Consultez les logs Docker"
