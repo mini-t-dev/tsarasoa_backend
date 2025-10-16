@@ -13,7 +13,7 @@ jobs:
       - name: 🔔 Début du déploiement
         run: |
           echo "╔════════════════════════════════════════╗"
-          echo "║   🚀 Déploiement de Tsarasoa.com      ║"
+          echo "║   🚀 Déploiement de Tsarasoa Backend  ║"
           echo "╚════════════════════════════════════════╝"
           echo "📦 Branch: ${{ github.ref_name }}"
           echo "👤 Par: ${{ github.actor }}"
@@ -34,23 +34,36 @@ jobs:
           # Ajouter le host aux known_hosts
           ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
           
-          # Créer le dossier de destination sur le VPS
+          # Créer les dossiers de destination sur le VPS
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "mkdir -p /home/lucas/tsarasoa/tsarasoa.com/app"
+            "mkdir -p /home/lucas/projets/tsarasoa/mysql/init"
           
-          # Synchroniser les fichiers de l'application
+          # Synchroniser le dossier backend/
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
-            --exclude '.git' \
             --exclude 'node_modules' \
             --exclude '.env' \
-            --exclude 'deploy.sh' \
-            ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+            backend ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+          
+          # Synchroniser docker-compose.yml à la racine
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            docker-compose.yml ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
           
           # Synchroniser deploy.sh à la racine
           rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
             deploy.sh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+          
+          # Synchroniser .env.example (si existe)
+          rsync -avz --ignore-missing-args \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            .env.example ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+          
+          # Synchroniser le script SQL d'initialisation
+          rsync -avz --ignore-missing-args \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
+            mysql/init/init.sql ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/mysql/init/
           
           echo "✅ Fichiers synchronisés"
 
@@ -63,13 +76,19 @@ jobs:
           port: 22
           script: |
             echo "🐳 Reconstruction et redémarrage du conteneur Docker..."
-            cd /home/lucas/projets/tsarasoa/
+            cd /home/lucas/projets/tsarasoa/backend/
             
-            # Vérifier que deploy.sh existe
+            # Vérifier que les fichiers existent
+            echo "📁 Vérification des fichiers..."
+            ls -la
+            
+            if [ ! -f "Dockerfile" ]; then
+              echo "❌ Erreur: Dockerfile n'existe pas"
+              exit 1
+            fi
+            
             if [ ! -f "deploy.sh" ]; then
               echo "❌ Erreur: deploy.sh n'existe pas"
-              echo "📁 Contenu du dossier:"
-              ls -la
               exit 1
             fi
             
@@ -89,26 +108,21 @@ jobs:
           script: |
             echo "🔍 Vérification du conteneur..."
             
-            if docker ps | grep -q tsarasoa_web; then
-              echo "✅ Le conteneur tsarasoa_web est en cours d'exécution"
+            if docker ps | grep -q backend-app; then
+              echo "✅ Le conteneur backend-app est en cours d'exécution"
               echo ""
               echo "📊 Statut du conteneur:"
-              docker ps --filter "name=tsarasoa_web" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+              docker ps --filter "name=backend-app" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
               echo ""
-              echo "🌐 Application accessible sur: http://tsarasoa.com"
+              echo "📋 Derniers logs:"
+              docker logs backend-app --tail 20
+              echo ""
+              echo "🌐 Backend accessible sur: http://206.183.129.92:5000"
             else
-              echo "❌ Le conteneur tsarasoa_web n'est pas en cours d'exécution"
+              echo "❌ Le conteneur backend-app n'est pas en cours d'exécution"
               echo "📋 Logs du conteneur:"
-              docker logs tsarasoa_web --tail 50 2>&1 || echo "Pas de logs disponibles"
+              docker logs backend-app --tail 50 2>&1 || echo "Pas de logs disponibles"
               exit 1
-            fi
-            
-            echo ""
-            echo "🔍 Vérification du reverse proxy..."
-            if docker ps | grep -q nginx_reverse_proxy; then
-              echo "✅ Le reverse proxy Nginx fonctionne"
-            else
-              echo "⚠️  Le reverse proxy Nginx ne fonctionne pas"
             fi
 
       - name: 🎉 Déploiement réussi
@@ -117,8 +131,8 @@ jobs:
           echo "╔════════════════════════════════════════╗"
           echo "║   ✅ Déploiement réussi !             ║"
           echo "╚════════════════════════════════════════╝"
-          echo "🌐 Site: http://tsarasoa.com"
-          echo "🐳 Conteneur: tsarasoa_web"
+          echo "🌐 Backend: http://206.183.129.92:5000"
+          echo "🐳 Conteneur: backend-app"
           echo "📦 Commit: ${{ github.sha }}"
 
       - name: ❌ Échec du déploiement
@@ -129,6 +143,7 @@ jobs:
           echo "╚════════════════════════════════════════╝"
           echo "📋 Vérifiez les logs ci-dessus"
           echo "💡 Conseils de dépannage:"
-          echo "   - Vérifiez que deploy.sh existe dans votre repo"
+          echo "   - Vérifiez que Dockerfile existe à la racine du repo"
+          echo "   - Vérifiez que deploy.sh existe à la racine du repo"
           echo "   - Vérifiez les permissions sur le VPS"
-          echo "   - Consultez les logs Docker si disponibles"
+          echo "   - Consultez les logs Docker"
