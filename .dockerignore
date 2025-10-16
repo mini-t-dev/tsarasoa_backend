@@ -1,0 +1,9 @@
+backend/node_modules
+npm-debug.log
+.git
+backend/.gitignore
+README.md
+.vscode
+.idea
+instruction.txt
+script.sql
