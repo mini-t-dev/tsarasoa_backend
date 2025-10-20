@@ -57,7 +57,7 @@ const corsOption = {
   ],
   exposedHeaders: ["Content-Range", "X-Content-Range"],
   optionsSuccessStatus: 200,
-  maxAge: 86400, // 24 heures
+  maxAge: 86400, // 24 heures 
 };
 
 // Initialize Express app
