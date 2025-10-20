@@ -357,6 +357,8 @@ db.projectMaterial.belongsTo(db.materiaux, {
 db.materiaux.hasMany(db.projectMaterial, {
   foreignKey: "materialId",
   as: "project_materials",
+  onDelete: "CASCADE",
+  hooks: true,
 });
 
 db.materiauMouvemant.belongsTo(db.materiaux, {
