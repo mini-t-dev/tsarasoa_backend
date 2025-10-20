@@ -5,6 +5,7 @@ const { Op } = require("sequelize");
 const { fn, col, literal } = require("sequelize");
 
 const Chambre = db.chambres;
+const ChambreTarif = db.ChambreTarif;
 const Client = db.clients;
 const Transaction = db.transaction;
 const JournalComptable = db.journalComptable;
@@ -510,7 +511,10 @@ async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
       [col("chambre.type"), "type"],
       [fn("COUNT", col("reservation.id")), "nuitees"],
       [
-        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.price")),
+        fn(
+          "SUM",
+          literal("DATEDIFF(date_fin, date_debut) * `chambre->tarifs`.`prix`")
+        ),
         "revenu_total",
       ],
     ],
@@ -518,6 +522,15 @@ async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
       {
         model: Chambre,
         attributes: [],
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: true,
+            attributes: [],
+          },
+        ],
       },
     ],
     where: whereClause,
@@ -611,11 +624,20 @@ exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
       {
         model: Chambre,
         attributes: [],
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: true,
+            attributes: [],
+          },
+        ],
       },
     ],
     attributes: [
       [
-        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.price")),
+        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * tarifs.prix")),
         "revenu",
       ],
     ],
@@ -692,7 +714,16 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
     attributes: [
       [col("type"), "type"],
       [fn("COUNT", "*"), "total_chambres"],
-      [fn("AVG", col("price")), "prix_moyen"],
+      [fn("AVG", col("tarifs.prix")), "prix_moyen"],
+    ],
+    include: [
+      {
+        model: ChambreTarif,
+        as: "tarifs",
+        where: { actif: true },
+        required: true,
+        attributes: [],
+      },
     ],
     group: ["type"],
     raw: true,
@@ -704,7 +735,10 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
       [col("chambre.type"), "type"],
       [fn("SUM", literal("DATEDIFF(date_fin, date_debut)")), "nuitees_vendues"],
       [
-        fn("SUM", literal("DATEDIFF(date_fin, date_debut) * chambre.price")),
+        fn(
+          "SUM",
+          literal("DATEDIFF(date_fin, date_debut) * `chambre->tarifs`.`prix`")
+        ),
         "revenu_total",
       ],
     ],
@@ -712,6 +746,15 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
       {
         model: Chambre,
         attributes: [],
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: true,
+            attributes: [],
+          },
+        ],
       },
     ],
     where: {

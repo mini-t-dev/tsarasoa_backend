@@ -2,6 +2,7 @@ const db = require("../models");
 const Chambre = db.chambres;
 const ChambreTarif = db.ChambreTarif;
 const { Op } = db.Sequelize;
+const { col } = db.Sequelize;
 const Reservation = db.reservations;
 
 // Créer une nouvelle chambre
@@ -153,7 +154,13 @@ exports.findChambresLibres = async (req, res) => {
 
     // Trouver toutes les chambres disponibles (non occupées et statut 'available')
     const chambresLibres = await Chambre.findAll({
-      attributes: ["id", "number", "type", "capacity"],
+      attributes: [
+        "id",
+        "number",
+        "type",
+        "capacity",
+        [col("tarifs.prix"), "price"],
+      ],
       where: {
         id: {
           [Op.notIn]:
@@ -161,6 +168,15 @@ exports.findChambresLibres = async (req, res) => {
         },
         // statut: 'available'
       },
+      include: [
+        {
+          model: ChambreTarif,
+          as: "tarifs",
+          where: { actif: true },
+          required: false,
+          attributes: [],
+        },
+      ],
       order: [["number", "ASC"]],
     });
 
@@ -341,6 +357,36 @@ exports.delete = async (req, res) => {
   const { id } = req.params;
 
   try {
+    // Vérifier d'abord si la chambre existe
+    const chambre = await Chambre.findByPk(id);
+    if (!chambre) {
+      return res
+        .status(404)
+        .json({ message: `Chambre avec ID=${id} non trouvée` });
+    }
+
+    // Vérifier s'il y a des réservations liées
+    const reservations = await db.Reservation.count({
+      where: { chambre_id: id }
+    });
+
+    if (reservations > 0) {
+      return res.status(409).json({
+        message: `Impossible de supprimer cette chambre car elle est liée à ${reservations} réservation(s). Veuillez d'abord supprimer les réservations associées.`
+      });
+    }
+
+    // Vérifier s'il y a des tarifs liés
+    const tarifs = await db.ChambreTarif.count({
+      where: { chambre_id: id }
+    });
+
+    if (tarifs > 0) {
+      return res.status(409).json({
+        message: `Impossible de supprimer cette chambre car elle est liée à ${tarifs} tarif(s). Veuillez d'abord supprimer les tarifs associés.`
+      });
+    }
+
     const deleted = await Chambre.destroy({
       where: { id },
     });
@@ -353,6 +399,22 @@ exports.delete = async (req, res) => {
 
     res.status(200).json({ message: "Chambre supprimée avec succès" });
   } catch (error) {
+    console.error("Erreur lors de la suppression de la chambre:", error);
+    
+    // Gestion des erreurs de contraintes de clés étrangères
+    if (error.name === 'SequelizeForeignKeyConstraintError') {
+      return res.status(409).json({
+        message: "Impossible de supprimer cette chambre car elle est liée à d'autres données (réservations, tarifs, etc.)."
+      });
+    }
+    
+    // Gestion des erreurs de contraintes de validation
+    if (error.name === 'SequelizeValidationError') {
+      return res.status(400).json({
+        message: "Données invalides pour la suppression de la chambre."
+      });
+    }
+
     res.status(500).json({
       message:
         error.message ||

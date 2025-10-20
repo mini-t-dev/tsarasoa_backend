@@ -1,12 +1,14 @@
 const db = require("../models");
 const Reservation = db.reservations;
 const Chambre = db.chambres;
+const ChambreTarif = db.ChambreTarif;
 const Client = db.clients;
 const Prestation = db.prestations;
 const Activite = db.Activite;
 const TypeActivite = db.TypeActivite;
 const ReservationActivite = db.ReservationActivite;
 const { Op } = db.Sequelize;
+const { fn, col } = db.Sequelize;
 const sequelize = db.sequelize;
 
 const nodemailer = require("nodemailer");
@@ -886,8 +888,17 @@ exports.findAll = async (req, res) => {
         },
         {
           model: Chambre,
-          attributes: ["id", "number", "type", "price"],
+          attributes: ["id", "number", "type"],
           required: false,
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: false,
+              attributes: ["prix"],
+            },
+          ],
         },
         {
           model: ReservationActivite,
@@ -926,7 +937,7 @@ exports.findAll = async (req, res) => {
 
       // Gestion des réservations avec ou sans chambre
       const hasRoom = r.chambre_id && r.chambre;
-      const roomPrice = hasRoom ? parseFloat(r.chambre.price || 0) : 0;
+      const roomPrice = hasRoom ? parseFloat(r.chambre?.tarifs?.[0]?.prix || 0) : 0;
       const roomTotal = hasRoom ? durationDays * roomPrice : 0;
 
       // Calcul du prix total des activités
@@ -1099,19 +1110,30 @@ async function getTodayStats(today, yesterday) {
     );
     const occupancyChange = occupancyRate - occupancyRateYesterday;
 
-    // Calcul du revenu du jour (estimation basée sur les arrivées)
-    const todayRevenue = await Reservation.sum("chambre.price", {
+    // Calcul du revenu du jour (tarif actif)
+    const todayRevenueRow = await Reservation.findAll({
       where: {
         date_debut: today,
-        // statut: 'confirme'
       },
       include: [
         {
           model: Chambre,
-          attributes: ["price"],
+          attributes: [],
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: true,
+              attributes: [],
+            },
+          ],
         },
       ],
+      attributes: [[fn("SUM", col("chambre->tarifs.prix")), "revenue"]],
+      raw: true,
     });
+    const todayRevenue = todayRevenueRow?.[0]?.revenue || 0;
 
     return {
       arrivals: arrivalsToday,
@@ -1591,7 +1613,16 @@ exports.getKPIs = async (req, res) => {
       include: [
         {
           model: Chambre,
-          attributes: ["price", "type"],
+          attributes: ["type"],
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: false,
+              attributes: ["prix"],
+            },
+          ],
         },
       ],
     });
@@ -1611,7 +1642,16 @@ exports.getKPIs = async (req, res) => {
       include: [
         {
           model: Chambre,
-          attributes: ["price", "type"],
+          attributes: ["type"],
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: false,
+              attributes: ["prix"],
+            },
+          ],
         },
       ],
     });
@@ -1638,7 +1678,8 @@ exports.getKPIs = async (req, res) => {
     // Revenus totaux
     const totalRevenue = currentConfirmed.reduce((sum, r) => {
       const nights = calculateNights(r.date_debut, r.date_fin);
-      return sum + r.chambre.price * nights;
+      const price = parseFloat(r.chambre?.tarifs?.[0]?.prix || 0);
+      return sum + price * nights;
     }, 0);
 
     // Durée moyenne de séjour
@@ -1671,7 +1712,8 @@ exports.getKPIs = async (req, res) => {
 
     const previousRevenue = previousConfirmed.reduce((sum, r) => {
       const nights = calculateNights(r.date_debut, r.date_fin);
-      return sum + r.chambre.price * nights;
+      const price = parseFloat(r.chambre?.tarifs?.[0]?.prix || 0);
+      return sum + price * nights;
     }, 0);
 
     const previousAverageStay =
@@ -1818,7 +1860,16 @@ exports.getTopPerformances = async (req, res) => {
       include: [
         {
           model: Chambre,
-          attributes: ["type", "price"],
+          attributes: ["type"],
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: false,
+              attributes: ["prix"],
+            },
+          ],
         },
       ],
     });
@@ -1871,7 +1922,8 @@ exports.getTopPerformances = async (req, res) => {
     // RevPAR moyen (Revenue Per Available Room)
     const totalRevenue = reservations.reduce((sum, r) => {
       const nights = calculateNights(r.date_debut, r.date_fin);
-      return sum + r.chambre.price * nights;
+      const price = parseFloat(r.chambre?.tarifs?.[0]?.prix || 0);
+      return sum + price * nights;
     }, 0);
 
     const totalChambres = await Chambre.count();
