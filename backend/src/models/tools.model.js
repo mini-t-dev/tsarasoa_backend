@@ -46,6 +46,29 @@ module.exports = (sequelize, Sequelize) => {
         isIn: [['excellent', 'good', 'fair', 'poor']]
       }
     },
+    purchasePrice: {
+      type: Sequelize.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 0,
+      validate: {
+        min: 0
+      }
+    },
+    quantity: {
+      type: Sequelize.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+      validate: {
+        min: 0
+      }
+    },
+    supplier: {
+      type: Sequelize.STRING,
+      allowNull: true,
+      validate: {
+        len: [0, 255]
+      }
+    },
     currentProject: {
       type: Sequelize.STRING,
       allowNull: true,

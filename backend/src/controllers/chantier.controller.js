@@ -1180,6 +1180,8 @@ exports.createTool = async (req, res) => {
       purchaseDate,
       purchasePrice,
       lastMaintenance,
+      supplier,
+      quantity = 1
     } = req.body;
 
     // Vérifier si le numéro de série existe déjà
@@ -1200,6 +1202,8 @@ exports.createTool = async (req, res) => {
       purchaseDate,
       purchasePrice,
       lastMaintenance,
+      supplier,
+      quantity
     });
 
     res.status(201).json({
