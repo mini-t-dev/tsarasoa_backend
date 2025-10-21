@@ -75,6 +75,8 @@ exports.create = async (req, res) => {
         chambre_id: data.chambreId,
         date_debut: data.checkIn,
         date_fin: data.checkOut,
+        heure_arrivee: data.checkInTime || "14:00:00",
+        heure_depart: data.checkOutTime || "12:00:00",
         number_of_guests: data.numberOfGuests || 1,
         statut: "en_attente",
         created_at: new Date(),
@@ -937,7 +939,9 @@ exports.findAll = async (req, res) => {
 
       // Gestion des réservations avec ou sans chambre
       const hasRoom = r.chambre_id && r.chambre;
-      const roomPrice = hasRoom ? parseFloat(r.chambre?.tarifs?.[0]?.prix || 0) : 0;
+      const roomPrice = hasRoom
+        ? parseFloat(r.chambre?.tarifs?.[0]?.prix || 0)
+        : 0;
       const roomTotal = hasRoom ? durationDays * roomPrice : 0;
 
       // Calcul du prix total des activités
@@ -980,6 +984,8 @@ exports.findAll = async (req, res) => {
         clientPhone: r.client.telephone,
         checkIn: r.date_debut,
         checkOut: r.date_fin,
+        checkInTime: r.heure_arrivee,
+        checkOutTime: r.heure_depart,
         numberOfGuests: r.number_of_guests || 1,
         totalAmount,
         status: mapStatut(r.statut),

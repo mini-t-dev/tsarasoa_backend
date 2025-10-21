@@ -31,6 +31,16 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.DATEONLY,
         allowNull: false,
       },
+      heure_arrivee: {
+        type: Sequelize.TIME,
+        allowNull: true,
+        defaultValue: "14:00:00",
+      },
+      heure_depart: {
+        type: Sequelize.TIME,
+        allowNull: true,
+        defaultValue: "12:00:00",
+      },
       statut: {
         type: Sequelize.ENUM("confirme", "en_attente", "annulée"),
         defaultValue: "en_attente",

@@ -55,10 +55,12 @@ exports.create = async (req, res) => {
 // Récupérer toutes les chambres
 exports.findAll = async (req, res) => {
   try {
-    const chambres = await Chambre.findAll({ include: [{ model: ChambreTarif, as: "tarifs" }] });
+    const chambres = await Chambre.findAll({
+      include: [{ model: ChambreTarif, as: "tarifs" }],
+    });
     res.status(200).json(chambres);
   } catch (error) {
-    console.error("Erreur lors de la récupération des chambres :", error)
+    console.error("Erreur lors de la récupération des chambres :", error);
     res.status(500).json({
       message:
         error.message ||
@@ -69,7 +71,8 @@ exports.findAll = async (req, res) => {
 
 exports.findChambresLibres = async (req, res) => {
   try {
-    const { dateDebut, dateFin, reservationId } = req.body;
+    const { dateDebut, dateFin, heureArrivee, heureDepart, reservationId } =
+      req.body;
 
     console.log({ test: req.query, body: req.body });
 
@@ -96,37 +99,134 @@ exports.findChambresLibres = async (req, res) => {
       });
     }
 
-    // Construire la condition WHERE pour exclure la réservation en cours de modification
+    // Définir les heures par défaut si non fournies
+    const heureArriveeRecherche = heureArrivee || "14:00:00";
+    const heureDepartRecherche = heureDepart || "12:00:00";
+
+    // Créer des timestamps complets avec date + heure
+    const dateTimeDebut = `${dateDebut} ${heureArriveeRecherche}`;
+    const dateTimeFin = `${dateFin} ${heureDepartRecherche}`;
+
+    // Construire la condition WHERE pour exclure les réservations qui se chevauchent
     const whereCondition = {
       statut: {
-        [Op.in]: ["confirme", "en_attente"], // Exclure les réservations annulées
+        [Op.in]: ["confirme", "en_attente"],
       },
       [Op.or]: [
-        // Réservation commence pendant la période
-        {
-          date_debut: {
-            [Op.between]: [dateDebut, dateFin],
-          },
-        },
-        // Réservation finit pendant la période
-        {
-          date_fin: {
-            [Op.between]: [dateDebut, dateFin],
-          },
-        },
-        // Réservation englobe complètement la période
+        // Cas 1: La réservation existante commence pendant notre période
+        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
+        //          Réservation existe: 2024-01-12 14:00 → 2024-01-20 12:00
         {
           [Op.and]: [
-            {
-              date_debut: {
-                [Op.lte]: dateDebut,
-              },
-            },
-            {
-              date_fin: {
-                [Op.gte]: dateFin,
-              },
-            },
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_debut"),
+                " ",
+                sequelize.col("heure_arrivee")
+              ),
+              {
+                [Op.lt]: dateTimeFin,
+              }
+            ),
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_debut"),
+                " ",
+                sequelize.col("heure_arrivee")
+              ),
+              {
+                [Op.gte]: dateTimeDebut,
+              }
+            ),
+          ],
+        },
+        // Cas 2: La réservation existante se termine pendant notre période
+        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
+        //          Réservation existe: 2024-01-05 14:00 → 2024-01-12 12:00
+        {
+          [Op.and]: [
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_fin"),
+                " ",
+                sequelize.col("heure_depart")
+              ),
+              {
+                [Op.gt]: dateTimeDebut,
+              }
+            ),
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_fin"),
+                " ",
+                sequelize.col("heure_depart")
+              ),
+              {
+                [Op.lte]: dateTimeFin,
+              }
+            ),
+          ],
+        },
+        // Cas 3: La réservation existante englobe complètement notre période
+        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
+        //          Réservation existe: 2024-01-05 14:00 → 2024-01-20 12:00
+        {
+          [Op.and]: [
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_debut"),
+                " ",
+                sequelize.col("heure_arrivee")
+              ),
+              {
+                [Op.lte]: dateTimeDebut,
+              }
+            ),
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_fin"),
+                " ",
+                sequelize.col("heure_depart")
+              ),
+              {
+                [Op.gte]: dateTimeFin,
+              }
+            ),
+          ],
+        },
+        // Cas 4: Notre période englobe complètement la réservation existante
+        // Exemple: Nous voulons 2024-01-05 14:00 → 2024-01-20 12:00
+        //          Réservation existe: 2024-01-10 14:00 → 2024-01-15 12:00
+        {
+          [Op.and]: [
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_debut"),
+                " ",
+                sequelize.col("heure_arrivee")
+              ),
+              {
+                [Op.gte]: dateTimeDebut,
+              }
+            ),
+            sequelize.where(
+              sequelize.fn(
+                "CONCAT",
+                sequelize.col("date_fin"),
+                " ",
+                sequelize.col("heure_depart")
+              ),
+              {
+                [Op.lte]: dateTimeFin,
+              }
+            ),
           ],
         },
       ],
@@ -139,7 +239,7 @@ exports.findChambresLibres = async (req, res) => {
       };
     }
 
-    // Trouver les chambres qui ont des réservations qui se chevauchent avec la période demandée
+    // Trouver les chambres qui ont des réservations qui se chevauchent
     const chambresOccupees = await Reservation.findAll({
       attributes: ["chambre_id"],
       where: whereCondition,
@@ -152,7 +252,7 @@ exports.findChambresLibres = async (req, res) => {
       (reservation) => reservation.chambre_id
     );
 
-    // Trouver toutes les chambres disponibles (non occupées et statut 'available')
+    // Trouver toutes les chambres disponibles
     const chambresLibres = await Chambre.findAll({
       attributes: [
         "id",
@@ -164,9 +264,8 @@ exports.findChambresLibres = async (req, res) => {
       where: {
         id: {
           [Op.notIn]:
-            chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0], // [0] pour éviter une liste vide
+            chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0],
         },
-        // statut: 'available'
       },
       include: [
         {
@@ -184,7 +283,9 @@ exports.findChambresLibres = async (req, res) => {
       success: true,
       dateDebut,
       dateFin,
-      reservationId: reservationId || null, // Pour debug
+      heureArrivee: heureArriveeRecherche,
+      heureDepart: heureDepartRecherche,
+      reservationId: reservationId || null,
       nombreChambresLibres: chambresLibres.length,
       chambres: chambresLibres,
     });
@@ -278,7 +379,9 @@ exports.findOne = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const chambre = await Chambre.findByPk(id, { include: [{ model: ChambreTarif, as: "tarifs" }] });
+    const chambre = await Chambre.findByPk(id, {
+      include: [{ model: ChambreTarif, as: "tarifs" }],
+    });
 
     if (!chambre) {
       return res
@@ -367,23 +470,23 @@ exports.delete = async (req, res) => {
 
     // Vérifier s'il y a des réservations liées
     const reservations = await db.Reservation.count({
-      where: { chambre_id: id }
+      where: { chambre_id: id },
     });
 
     if (reservations > 0) {
       return res.status(409).json({
-        message: `Impossible de supprimer cette chambre car elle est liée à ${reservations} réservation(s). Veuillez d'abord supprimer les réservations associées.`
+        message: `Impossible de supprimer cette chambre car elle est liée à ${reservations} réservation(s). Veuillez d'abord supprimer les réservations associées.`,
       });
     }
 
     // Vérifier s'il y a des tarifs liés
     const tarifs = await db.ChambreTarif.count({
-      where: { chambre_id: id }
+      where: { chambre_id: id },
     });
 
     if (tarifs > 0) {
       return res.status(409).json({
-        message: `Impossible de supprimer cette chambre car elle est liée à ${tarifs} tarif(s). Veuillez d'abord supprimer les tarifs associés.`
+        message: `Impossible de supprimer cette chambre car elle est liée à ${tarifs} tarif(s). Veuillez d'abord supprimer les tarifs associés.`,
       });
     }
 
@@ -400,18 +503,19 @@ exports.delete = async (req, res) => {
     res.status(200).json({ message: "Chambre supprimée avec succès" });
   } catch (error) {
     console.error("Erreur lors de la suppression de la chambre:", error);
-    
+
     // Gestion des erreurs de contraintes de clés étrangères
-    if (error.name === 'SequelizeForeignKeyConstraintError') {
+    if (error.name === "SequelizeForeignKeyConstraintError") {
       return res.status(409).json({
-        message: "Impossible de supprimer cette chambre car elle est liée à d'autres données (réservations, tarifs, etc.)."
+        message:
+          "Impossible de supprimer cette chambre car elle est liée à d'autres données (réservations, tarifs, etc.).",
       });
     }
-    
+
     // Gestion des erreurs de contraintes de validation
-    if (error.name === 'SequelizeValidationError') {
+    if (error.name === "SequelizeValidationError") {
       return res.status(400).json({
-        message: "Données invalides pour la suppression de la chambre."
+        message: "Données invalides pour la suppression de la chambre.",
       });
     }
 
