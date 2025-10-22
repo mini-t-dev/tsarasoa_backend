@@ -469,7 +469,7 @@ exports.delete = async (req, res) => {
     }
 
     // Vérifier s'il y a des réservations liées
-    const reservations = await db.Reservation.count({
+    const reservations = await Reservation.count({
       where: { chambre_id: id },
     });
 
