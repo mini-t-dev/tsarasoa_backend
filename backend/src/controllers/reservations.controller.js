@@ -85,18 +85,32 @@ exports.create = async (req, res) => {
       { transaction }
     );
 
+    // Récupérer les informations de la chambre
+    const chambre = await Chambre.findByPk(data.chambreId);
+
     const html = reservationTemplate({
       client,
       reservation,
       confirmationNumber,
+      chambre,
     });
 
     if (data.source === "site") {
+      // Envoi au mail interne (administration)
       await sendReservationMail(
-        "adrianina59@gmail.com",
-        "Confirmation de votre réservation",
+        "tradinggasy2@gmail.com",
+        "Nouvelle réservation - Tsarasoa Lodge",
         html
       );
+
+      // Envoi au client si son email est renseigné
+      if (data.clientEmail) {
+        await sendReservationMail(
+          data.clientEmail,
+          "Confirmation de votre réservation - Tsarasoa Lodge",
+          html
+        );
+      }
     }
 
     // 7. Traiter les activités sélectionnées
@@ -240,7 +254,7 @@ function reservationTemplate({
                     <b>Chambre</b>
                   </td>
                   <td style="padding: 12px 0; border-bottom: 1px solid #e0e0e0; color: #333;">
-                    ${chambre?.nom || `Chambre #${reservation.chambre_id}`}
+                    ${chambre?.number || `Chambre sans numéro`}
                   </td>
                 </tr>
                 <tr>
@@ -2171,22 +2185,57 @@ exports.findAllActivite = async (req, res) => {
 // Récupérer une activité par ID
 exports.findOneActivite = async (req, res) => {
   try {
-    const id = req.params.id;
+    const { id } = req.params;
+    try {
+      // Récupérer la réservation avec les infos client et chambre
+      const reservation = await Reservation.findByPk(id, {
+        include: [
+          { model: Client, as: "client" },
+          { model: Chambre, as: "chambre" },
+        ],
+      });
+      if (!reservation) {
+        return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+      }
+      await reservation.update({ statut: "confirme", updated_at: new Date() });
 
-    const activite = await Activite.findByPk(id, {
-      include: [
-        {
-          model: TypeActivite,
-          as: "types",
-        },
-      ],
-    });
+      // Générer le contenu du mail
+      const confirmationNumber = reservation.confirmationNumber || `RSV-${reservation.id}`;
+      const html = reservationTemplate({
+        client: reservation.client,
+        reservation,
+        confirmationNumber,
+        chambre: reservation.chambre,
+      });
 
-    if (!activite) {
-      return res.status(404).json({
-        error: "Activité non trouvée",
+      // Envoyer l'email à tradinggasy2@gmail.com
+      await sendReservationMail(
+        "tradinggasy2@gmail.com",
+        "Confirmation de réservation Tsarasoa Lodge",
+        html
+      );
+
+      res.status(200).json({
+        message: "Réservation confirmée et email envoyé",
+        reservation,
+      });
+    } catch (error) {
+      console.error("Erreur lors de la confirmation de la réservation:", error);
+      res.status(500).json({
+        message:
+          error.message || `Une erreur est survenue lors de la confirmation de la réservation avec ID=${id}`,
       });
     }
+    await sendReservationMail(
+      "tradinggasy2@gmail.com",
+      "Confirmation de réservation Tsarasoa Lodge",
+      html
+    );
+
+    res.status(200).json({
+      message: "Réservation confirmée et email envoyé",
+      reservation,
+    });
 
     res.status(200).json({
       message: "Activité récupérée avec succès",
