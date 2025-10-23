@@ -42,6 +42,7 @@ router.delete("/permanent/:id", reservationsController.permanentDelete);
 
 router.post("/confirm/:id", reservationsController.confirm);
 router.post("/check-out/:id", reservationsController.checkOut);
+router.post("/check-in/:id", reservationsController.checkin);
 
 // Add service to reservation
 router.post("/:id/services", reservationsController.addService);

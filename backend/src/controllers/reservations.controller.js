@@ -166,15 +166,15 @@ const transporter = nodemailer.createTransport({
   port: 587,
   secure: false,
   auth: {
-    user: "andrianina.sedranotahina@gmail.com",
-    pass: "oaba gbdt zxop dbly",
+    user: "andrianina.boss.etech@gmail.com",
+    pass: "uwsp beuq wqmb qjwx",
   },
 });
 
 async function sendReservationMail(to, subject, htmlContent) {
   try {
     const info = await transporter.sendMail({
-      from: `"Tsarasoa Lodge" <${process.env.FROM_EMAIL}>`,
+      from: `"Tsarasoa Lodge"`,
       to,
       subject,
       html: htmlContent,
@@ -216,11 +216,7 @@ function reservationTemplate({
               Une nouvelle réservation vient d'être enregistrée sur le site du <b>Tsarasoa Lodge</b>.
             </p>
             
-            <!-- Confirmation Number Box -->
-            <div style="background-color: #f8f9fa; border-left: 4px solid #2b3d52; padding: 15px; margin-bottom: 25px;">
-              <p style="margin: 0; color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Numéro de confirmation</p>
-              <p style="margin: 5px 0 0 0; color: #2b3d52; font-size: 24px; font-weight: bold;">${confirmationNumber}</p>
-            </div>
+            
             
             <!-- Reservation Details -->
             <div style="margin-bottom: 30px;">
@@ -1466,7 +1462,7 @@ exports.confirm = async (req, res) => {
         .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
 
-    await Chambre.update({ statut: "occupied" }, { where: { id: chambreId } });
+    // await Chambre.update({ statut: "occupied" }, { where: { id: chambreId } });
 
     res.status(200).json({ message: "Réservation annulée avec succès" });
   } catch (error) {
@@ -1496,6 +1492,35 @@ exports.checkOut = async (req, res) => {
     // );
 
     await Chambre.update({ statut: "available" }, { where: { id: chambreId } });
+
+    res.status(200).json({ message: "Réservation annulée avec succès" });
+  } catch (error) {
+    res.status(500).json({
+      message:
+        error.message ||
+        `Une erreur est survenue lors de l'annulation de la réservation avec ID=${id}`,
+    });
+  }
+};
+
+exports.checkin = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const reservation = await Reservation.findByPk(id);
+    const chambreId = reservation.chambre_id;
+
+    if (!reservation) {
+      return res
+        .status(404)
+        .json({ message: `Réservation avec ID=${id} non trouvée` });
+    }
+    // await Reservation.update(
+    //   { statut: "en_attente" },
+    //   { where: { id } }
+    // );
+
+    await Chambre.update({ statut: "occupied" }, { where: { id: chambreId } });
 
     res.status(200).json({ message: "Réservation annulée avec succès" });
   } catch (error) {

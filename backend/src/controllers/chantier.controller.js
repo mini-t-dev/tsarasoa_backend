@@ -8,6 +8,10 @@ const Outillage = db.outillages;
 const MaterialMovement = db.materiauMouvemant;
 const Tool = db.Tool;
 const MaintenanceRecord = db.MaintenanceRecord;
+const { getIo } = require("../config/socket");
+const {
+  getDashboardNotificationsData,
+} = require("../service/dashboard.service");
 
 // Create un nouveau projet
 // exports.createProjet = async (req, res) => {
@@ -101,24 +105,35 @@ exports.createMaterial = async (req, res) => {
     }
 
     // Normalisation des valeurs numériques
-    const safeCurrentStock = currentStock !== undefined && currentStock !== null && currentStock !== ""
-      ? parseInt(currentStock, 10)
-      : 0;
-    const safeMinimumThreshold = minimumThreshold !== undefined && minimumThreshold !== null && minimumThreshold !== ""
-      ? parseInt(minimumThreshold, 10)
-      : 0;
-    const safeUnitPrice = unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
-      ? parseFloat(unitPrice)
-      : 0;
+    const safeCurrentStock =
+      currentStock !== undefined && currentStock !== null && currentStock !== ""
+        ? parseInt(currentStock, 10)
+        : 0;
+    const safeMinimumThreshold =
+      minimumThreshold !== undefined &&
+      minimumThreshold !== null &&
+      minimumThreshold !== ""
+        ? parseInt(minimumThreshold, 10)
+        : 0;
+    const safeUnitPrice =
+      unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
+        ? parseFloat(unitPrice)
+        : 0;
 
     if (Number.isNaN(safeCurrentStock) || safeCurrentStock < 0) {
-      return res.status(400).json({ message: "currentStock doit être un entier positif" });
+      return res
+        .status(400)
+        .json({ message: "currentStock doit être un entier positif" });
     }
     if (Number.isNaN(safeMinimumThreshold) || safeMinimumThreshold < 0) {
-      return res.status(400).json({ message: "minimumThreshold doit être un entier positif" });
+      return res
+        .status(400)
+        .json({ message: "minimumThreshold doit être un entier positif" });
     }
     if (Number.isNaN(safeUnitPrice) || safeUnitPrice < 0) {
-      return res.status(400).json({ message: "unitPrice doit être un nombre positif" });
+      return res
+        .status(400)
+        .json({ message: "unitPrice doit être un nombre positif" });
     }
 
     const material = await Material.create({
@@ -404,9 +419,12 @@ exports.createMovement = async (req, res) => {
     }
 
     // Sécuriser unitPrice et totalValue
-    const safeUnitPrice = unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
-      ? parseFloat(unitPrice)
-      : (typeof materiau.unitPrice === "number" ? materiau.unitPrice : parseFloat(materiau.unitPrice) || 0);
+    const safeUnitPrice =
+      unitPrice !== undefined && unitPrice !== null && unitPrice !== ""
+        ? parseFloat(unitPrice)
+        : typeof materiau.unitPrice === "number"
+        ? materiau.unitPrice
+        : parseFloat(materiau.unitPrice) || 0;
 
     if (Number.isNaN(safeUnitPrice) || safeUnitPrice < 0) {
       return res.status(400).json({
@@ -514,6 +532,9 @@ exports.createMovement = async (req, res) => {
       ],
     });
 
+    const io = getIo();
+    io.emit("notification", dashboardData.notifications);
+
     res.status(201).json({
       success: true,
       message: "Mouvement créé avec succès",
@@ -597,7 +618,7 @@ exports.getMaterialHistory = async (req, res) => {
 // Créer un nouveau projet
 exports.createProject = async (req, res) => {
   const transaction = await db.sequelize.transaction();
-  
+
   try {
     const {
       name,
@@ -673,15 +694,15 @@ exports.createProject = async (req, res) => {
   } catch (error) {
     await transaction.rollback(); // IMPORTANT: Rollback en cas d'erreur
     console.error("Erreur lors de la création:", error);
-    
+
     // Gestion spécifique des erreurs de contrainte unique
-    if (error.name === 'SequelizeUniqueConstraintError') {
+    if (error.name === "SequelizeUniqueConstraintError") {
       return res.status(409).json({
         message: "Un projet avec ces informations existe déjà",
-        error: "Conflit de données uniques"
+        error: "Conflit de données uniques",
       });
     }
-    
+
     res.status(500).json({
       message: "Erreur lors de la création du projet",
       error: error.message,
@@ -1181,7 +1202,7 @@ exports.createTool = async (req, res) => {
       purchasePrice,
       lastMaintenance,
       supplier,
-      quantity = 1
+      quantity = 1,
     } = req.body;
 
     // Vérifier si le numéro de série existe déjà
@@ -1203,7 +1224,7 @@ exports.createTool = async (req, res) => {
       purchasePrice,
       lastMaintenance,
       supplier,
-      quantity
+      quantity,
     });
 
     res.status(201).json({

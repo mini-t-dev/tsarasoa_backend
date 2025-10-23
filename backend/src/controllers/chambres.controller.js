@@ -4,6 +4,7 @@ const ChambreTarif = db.ChambreTarif;
 const { Op } = db.Sequelize;
 const { col } = db.Sequelize;
 const Reservation = db.reservations;
+const sequelize = db.sequelize;
 
 // Créer une nouvelle chambre
 exports.create = async (req, res) => {

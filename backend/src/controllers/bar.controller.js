@@ -3,6 +3,11 @@ const db = require("../models");
 const DrinkProduct = db.BarStock;
 const StockMovement = db.BarStockMouvement;
 
+const { getIo } = require("../config/socket");
+const {
+  getDashboardNotificationsData,
+} = require("../service/dashboard.service");
+
 const { Op } = require("sequelize");
 
 // Créer un nouveau produit
@@ -349,6 +354,8 @@ exports.createMovement = async (req, res) => {
         },
       ],
     });
+    const io = getIo();
+    io.emit("notification", dashboardData.notifications);
 
     res.status(201).json({
       success: true,
