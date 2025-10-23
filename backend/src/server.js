@@ -25,6 +25,7 @@ const corsOption = {
             "https://tsarasoa-lodge.vercel.app",
             "https://tsarasoa.vercel.app",
             "https://tsarasoa.com",
+            "https://www.tsarasoa.com",
             process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
           ].filter(Boolean)
         : [
