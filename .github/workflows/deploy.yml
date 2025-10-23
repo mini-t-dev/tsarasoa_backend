@@ -64,10 +64,12 @@ jobs:
           
           # UNE SEULE synchronisation rsync
           echo "🚀 Synchronisation en cours..."
-          rsync -avz --delete \
+          rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=10" \
             --exclude 'node_modules' \
             --exclude '.env' \
+            --exclude 'mysql/init' \
+            --exclude 'backend/logs' \
             --timeout=300 \
             /tmp/deploy/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
           
