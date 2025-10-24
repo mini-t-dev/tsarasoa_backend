@@ -1,11 +1,17 @@
 // socket.js
-let io = null ;
+let io = null;
 
 function init(server) {
   const { Server } = require("socket.io");
   io = new Server(server, {
     cors: {
-      origin: "http://localhost:5173",
+      origin: [
+        "http://localhost:5173",
+        "https://tsarasoa-lodge.vercel.app",
+        "https://tsarasoa.vercel.app",
+        "https://tsarasoa.com",
+        "https://www.tsarasoa.com",
+      ],
       methods: ["GET", "POST"],
       credentials: true,
     },
