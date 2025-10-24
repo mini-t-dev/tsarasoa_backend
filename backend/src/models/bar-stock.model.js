@@ -62,7 +62,7 @@ module.exports = (sequelize, Sequelize) => {
         },
       },
       unite: {
-        type: Sequelize.ENUM("L", "ml", "bouteille", "canette", "kg"),
+        type: Sequelize.ENUM("L", "ml", "bouteille", "canette", "kg", "cageot"),
         allowNull: false,
       },
       prix_unitaire: {
