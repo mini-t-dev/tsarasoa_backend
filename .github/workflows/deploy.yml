@@ -31,10 +31,8 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           
-          # Ajouter le host aux known_hosts avec timeout
+          # Ajouter le host aux known_hosts
           ssh-keyscan -T 10 -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
-          
-          # Attendre un peu
           sleep 2
           
           # Test de connexion SSH
@@ -42,38 +40,47 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "echo '✅ Connexion SSH OK'"
           
-          # Attendre avant rsync
           sleep 2
           
-          # Créer les dossiers de destination sur le VPS
+          # Créer les dossiers de destination
           echo "📁 Création des dossiers..."
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "mkdir -p /home/lucas/projets/tsarasoa/backend"
+            "mkdir -p /home/lucas/projets/tsarasoa/backend/mysql/{init,conf.d}"
           
-          # Attendre avant rsync
           sleep 2
           
-          # Préparer les fichiers à synchroniser localement
-          echo "📦 Préparation des fichiers..."
-          mkdir -p /tmp/deploy
-          cp -r backend /tmp/deploy/
-          cp docker-compose.yml /tmp/deploy/ 2>/dev/null || true
-          cp deploy.sh /tmp/deploy/backend/ 2>/dev/null || true
-          cp .env.example /tmp/deploy/backend/ 2>/dev/null || true
-          
-          # UNE SEULE synchronisation rsync
-          echo "🚀 Synchronisation en cours..."
-          rsync -avz --delete \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=10" \
+          # Synchronisation rsync SANS --delete pour préserver mysql/
+          echo "🚀 Synchronisation du code source..."
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30" \
             --exclude 'node_modules' \
             --exclude '.env' \
+            --exclude 'logs/' \
+            --exclude 'uploads/' \
             --timeout=300 \
-            /tmp/deploy/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/
+            ./src \
+            ./package.json \
+            ./package-lock.json \
+            ./Dockerfile \
+            ./docker-compose.yml \
+            ./deploy.sh \
+            ./recover-and-secure.sh \
+            ./.gitignore \
+            ./README.md \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
+          
+          # Synchronisation séparée des fichiers MySQL (sans --delete)
+          echo "🚀 Synchronisation des fichiers MySQL..."
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30" \
+            --timeout=300 \
+            ./mysql/ \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/mysql/
           
           echo "✅ Fichiers synchronisés"
 
-      - name: 🐳 Rebuild et redémarrage Docker
+      - name: 🐳 Rebuild et redémarrage avec Docker Compose
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -81,7 +88,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
           script: |
-            echo "🐳 Reconstruction et redémarrage du conteneur Docker..."
+            echo "🐳 Reconstruction et redémarrage avec Docker Compose..."
             cd /home/lucas/projets/tsarasoa/backend/
             
             # Vérifier que les fichiers existent
@@ -93,16 +100,33 @@ jobs:
               exit 1
             fi
             
-            if [ ! -f "deploy.sh" ]; then
-              echo "❌ Erreur: deploy.sh n'existe pas"
+            if [ ! -f "docker-compose.yml" ]; then
+              echo "❌ Erreur: docker-compose.yml n'existe pas"
               exit 1
             fi
             
-            # Rendre le script exécutable
-            chmod +x deploy.sh
+            # Vérifier que les fichiers MySQL existent
+            if [ ! -f "mysql/init/01-init.sql" ]; then
+              echo "⚠️  Fichier mysql/init/01-init.sql manquant, création..."
+              mkdir -p mysql/init
+              cat > mysql/init/01-init.sql << 'EOFMYSQL'
+                CREATE DATABASE IF NOT EXISTS tsarasoa_lodge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+                GRANT ALL PRIVILEGES ON tsarasoa_lodge.* TO 'tsarasoa_user'@'%';
+                FLUSH PRIVILEGES;
+                USE tsarasoa_lodge;
+                SELECT 'Base de données tsarasoa_lodge initialisée' AS message;
+                EOFMYSQL
+                            fi
             
-            # Exécuter le déploiement
-            bash deploy.sh
+            # Rebuild et restart avec docker-compose
+            echo "🔨 Reconstruction de l'image backend..."
+            docker-compose build --no-cache backend
+            
+            echo "🔄 Redémarrage des services..."
+            docker-compose up -d
+            
+            echo "⏳ Attente du démarrage (30s)..."
+            sleep 30
 
       - name: ✅ Vérification du déploiement
         uses: appleboy/ssh-action@v1.0.3
@@ -112,22 +136,35 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
           script: |
-            echo "🔍 Vérification du conteneur..."
+            echo "🔍 Vérification des conteneurs..."
+            cd /home/lucas/projets/tsarasoa/backend/
             
-            if docker ps | grep -q backend-app; then
-              echo "✅ Le conteneur backend-app est en cours d'exécution"
-              echo ""
-              echo "📊 Statut du conteneur:"
-              docker ps --filter "name=backend-app" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-              echo ""
-              echo "📋 Derniers logs:"
-              docker logs backend-app --tail 20
-              echo ""
-              echo "🌐 Backend accessible sur: http://206.183.129.92:5000"
+            # Vérifier MySQL
+            if docker ps | grep -q tsarasoa_mysql; then
+              echo "✅ MySQL est en cours d'exécution"
+              
+              # Vérifier que la base existe
+              echo "📊 Vérification de la base de données..."
+              docker exec tsarasoa_mysql mysql -uroot -p${MYSQL_ROOT_PASSWORD:-VotreMotDePasseRootSecurise2024!} -e "SHOW DATABASES;" 2>/dev/null || true
             else
-              echo "❌ Le conteneur backend-app n'est pas en cours d'exécution"
-              echo "📋 Logs du conteneur:"
-              docker logs backend-app --tail 50 2>&1 || echo "Pas de logs disponibles"
+              echo "❌ MySQL n'est pas en cours d'exécution"
+            fi
+            
+            # Vérifier le backend
+            if docker ps | grep -q tsarasoa_backend; then
+              echo "✅ Le backend est en cours d'exécution"
+              echo ""
+              echo "📊 Statut des conteneurs:"
+              docker-compose ps
+              echo ""
+              echo "📋 Derniers logs du backend:"
+              docker logs tsarasoa_backend --tail 30
+              echo ""
+              echo "🌐 Backend accessible sur: https://api.tsarasoa.com"
+            else
+              echo "❌ Le backend n'est pas en cours d'exécution"
+              echo "📋 Logs:"
+              docker logs tsarasoa_backend --tail 50 2>&1 || echo "Pas de logs disponibles"
               exit 1
             fi
 
@@ -137,8 +174,8 @@ jobs:
           echo "╔════════════════════════════════════════╗"
           echo "║   ✅ Déploiement réussi !             ║"
           echo "╚════════════════════════════════════════╝"
-          echo "🌐 Backend: http://206.183.129.92:5000"
-          echo "🐳 Conteneur: backend-app"
+          echo "🌐 Backend: https://api.tsarasoa.com"
+          echo "🐳 Conteneurs: tsarasoa_mysql + tsarasoa_backend"
           echo "📦 Commit: ${{ github.sha }}"
 
       - name: ❌ Échec du déploiement
@@ -148,8 +185,3 @@ jobs:
           echo "║   ❌ Le déploiement a échoué          ║"
           echo "╚════════════════════════════════════════╝"
           echo "📋 Vérifiez les logs ci-dessus"
-          echo "💡 Conseils de dépannage:"
-          echo "   - Vérifiez que Dockerfile existe dans le dossier backend/"
-          echo "   - Vérifiez que deploy.sh existe à la racine du repo"
-          echo "   - Vérifiez les permissions sur le VPS"
-          echo "   - Consultez les logs Docker"
