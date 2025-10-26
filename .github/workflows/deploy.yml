@@ -22,6 +22,14 @@ jobs:
       - name: 📥 Checkout code
         uses: actions/checkout@v4
 
+      - name: 🔍 Vérification de la structure
+        run: |
+          echo "📂 Structure du repository:"
+          ls -la
+          echo ""
+          echo "📂 Contenu de backend/ (si existe):"
+          ls -la backend/ 2>/dev/null || echo "Pas de dossier backend/"
+
       - name: 📤 Synchronisation des fichiers vers le VPS
         run: |
           echo "📤 Transfert des fichiers via rsync..."
@@ -50,33 +58,29 @@ jobs:
           
           sleep 2
           
-          # Synchronisation rsync SANS --delete pour préserver mysql/
-          echo "🚀 Synchronisation du code source..."
+          # Déterminer si les fichiers sont à la racine ou dans backend/
+          if [ -d "backend" ]; then
+            echo "📦 Fichiers détectés dans le dossier backend/"
+            SOURCE_DIR="backend/"
+          else
+            echo "📦 Fichiers détectés à la racine"
+            SOURCE_DIR="./"
+          fi
+          
+          # Synchronisation rsync
+          echo "🚀 Synchronisation depuis $SOURCE_DIR..."
           rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30" \
             --exclude 'node_modules' \
             --exclude '.env' \
             --exclude 'logs/' \
             --exclude 'uploads/' \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '*.log' \
             --timeout=300 \
-            ./src \
-            ./package.json \
-            ./package-lock.json \
-            ./Dockerfile \
-            ./docker-compose.yml \
-            ./deploy.sh \
-            ./recover-and-secure.sh \
-            ./.gitignore \
-            ./README.md \
+            ${SOURCE_DIR} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
-          
-          # Synchronisation séparée des fichiers MySQL (sans --delete)
-          echo "🚀 Synchronisation des fichiers MySQL..."
-          rsync -avz \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30" \
-            --timeout=300 \
-            ./mysql/ \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/mysql/
           
           echo "✅ Fichiers synchronisés"
 
@@ -91,10 +95,11 @@ jobs:
             echo "🐳 Reconstruction et redémarrage avec Docker Compose..."
             cd /home/lucas/projets/tsarasoa/backend/
             
-            # Vérifier que les fichiers existent
-            echo "📁 Vérification des fichiers..."
+            # Vérifier la structure après rsync
+            echo "📁 Contenu du dossier:"
             ls -la
             
+            # Vérifier que les fichiers existent
             if [ ! -f "Dockerfile" ]; then
               echo "❌ Erreur: Dockerfile n'existe pas"
               exit 1
@@ -105,18 +110,52 @@ jobs:
               exit 1
             fi
             
+            if [ ! -f "package.json" ]; then
+              echo "❌ Erreur: package.json n'existe pas"
+              exit 1
+            fi
+            
+            # Vérifier/créer le fichier .env
+            if [ ! -f ".env" ]; then
+              echo "⚠️  Fichier .env manquant, création..."
+              cat > .env << 'EOFENV'
+            JWT_SECRET=votre_super_secret_jwt_a_changer
+            JWT_EXPIRATION=24h
+            NODE_ENV=production
+            CORS_ORIGIN=https://tsarasoa-lodge.vercel.app,https://tsarasoa.vercel.app,https://tsarasoa.com,https://www.tsarasoa.com
+            MYSQL_ROOT_PASSWORD=VotreMotDePasseRootSecurise2024!
+            MYSQL_PASSWORD=VotreMotDePasseSecurise2024!
+            EOFENV
+            fi
+            
             # Vérifier que les fichiers MySQL existent
             if [ ! -f "mysql/init/01-init.sql" ]; then
               echo "⚠️  Fichier mysql/init/01-init.sql manquant, création..."
-              mkdir -p mysql/init
+              mkdir -p mysql/init mysql/conf.d
               cat > mysql/init/01-init.sql << 'EOFMYSQL'
-                CREATE DATABASE IF NOT EXISTS tsarasoa_lodge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-                GRANT ALL PRIVILEGES ON tsarasoa_lodge.* TO 'tsarasoa_user'@'%';
-                FLUSH PRIVILEGES;
-                USE tsarasoa_lodge;
-                SELECT 'Base de données tsarasoa_lodge initialisée' AS message;
-                EOFMYSQL
-                            fi
+            CREATE DATABASE IF NOT EXISTS tsarasoa_lodge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            GRANT ALL PRIVILEGES ON tsarasoa_lodge.* TO 'tsarasoa_user'@'%';
+            FLUSH PRIVILEGES;
+            USE tsarasoa_lodge;
+            SELECT 'Base de données tsarasoa_lodge initialisée' AS message;
+            EOFMYSQL
+            fi
+            
+            # Créer le fichier charset.cnf s'il n'existe pas
+            if [ ! -f "mysql/conf.d/charset.cnf" ]; then
+              echo "⚠️  Fichier mysql/conf.d/charset.cnf manquant, création..."
+              mkdir -p mysql/conf.d
+              cat > mysql/conf.d/charset.cnf << 'EOFCHARSET'
+            [client]
+            default-character-set = utf8mb4
+            [mysql]
+            default-character-set = utf8mb4
+            [mysqld]
+            character-set-server = utf8mb4
+            collation-server = utf8mb4_unicode_ci
+            init-connect='SET NAMES utf8mb4'
+            EOFCHARSET
+            fi
             
             # Rebuild et restart avec docker-compose
             echo "🔨 Reconstruction de l'image backend..."
@@ -144,14 +183,15 @@ jobs:
               echo "✅ MySQL est en cours d'exécution"
               
               # Vérifier que la base existe
-              echo "📊 Vérification de la base de données..."
-              docker exec tsarasoa_mysql mysql -uroot -p${MYSQL_ROOT_PASSWORD:-VotreMotDePasseRootSecurise2024!} -e "SHOW DATABASES;" 2>/dev/null || true
+              echo "📊 Bases de données:"
+              docker exec tsarasoa_mysql mysql -uroot -pVotreMotDePasseRootSecurise2024! -e "SHOW DATABASES;" 2>/dev/null | grep -v "Warning" || true
             else
               echo "❌ MySQL n'est pas en cours d'exécution"
             fi
             
             # Vérifier le backend
             if docker ps | grep -q tsarasoa_backend; then
+              echo ""
               echo "✅ Le backend est en cours d'exécution"
               echo ""
               echo "📊 Statut des conteneurs:"
