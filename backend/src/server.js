@@ -26,6 +26,7 @@ const corsOption = {
             "https://tsarasoa.vercel.app",
             "https://tsarasoa.com",
             "https://www.tsarasoa.com",
+            "capacitor://localhost",
             process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
           ].filter(Boolean)
         : [

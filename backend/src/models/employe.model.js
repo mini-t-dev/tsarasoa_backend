@@ -7,41 +7,46 @@ module.exports = (sequelize, Sequelize) => {
     },
     nom: {
       type: Sequelize.STRING,
-      allowNull: false
+      allowNull: true
     },
     prenom: {
       type: Sequelize.STRING,
-      allowNull: false
+      allowNull: true
     },
     date_naissance: {
-      type: Sequelize.DATE
+      type: Sequelize.DATE,
+      allowNull: true
     },
     adresse: {
-      type: Sequelize.STRING
+      type: Sequelize.STRING,
+      allowNull: true
     },
     telephone: {
-      type: Sequelize.STRING
+      type: Sequelize.STRING,
+      allowNull: true
     },
     email: {
       type: Sequelize.STRING,
+      allowNull: true,
       validate: {
         isEmail: true
       }
     },
     horaires: {
-      type: Sequelize.STRING
+      type: Sequelize.STRING,
+      allowNull: true
     },
     poste: {
       type: Sequelize.STRING,
-      allowNull: false
+      allowNull: true
     },
     date_embauche: {
       type: Sequelize.DATE,
-      allowNull: false
+      allowNull: true
     },
     salaire_base: {
       type: Sequelize.DECIMAL(10, 2),
-      allowNull: false
+      allowNull: true
     },
     statut: {
       type: Sequelize.ENUM('actif', 'inactif'),
@@ -52,7 +57,7 @@ module.exports = (sequelize, Sequelize) => {
     underscored: true
   });
 
-  // Méthode de recherche statique
+  // Méthode de recherche statique inchangée
   Employe.search = async function(searchTerm) {
     const { Op } = Sequelize;
     return this.findAll({
@@ -68,5 +73,4 @@ module.exports = (sequelize, Sequelize) => {
   };
 
   return Employe;
-  
-};    
+};
