@@ -101,6 +101,8 @@ db.bar_supply_request = require("./bar-supply-request.model.js")(
   Sequelize
 );
 
+db.Notification = require("./notification.model.js")(sequelize, Sequelize);
+
 // Associations
 db.chambres.hasMany(db.ChambreTarif, {
   foreignKey: "chambre_id",
