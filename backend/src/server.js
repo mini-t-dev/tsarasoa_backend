@@ -27,7 +27,8 @@ const corsOption = {
             "https://tsarasoa.com",
             "https://www.tsarasoa.com",
             "capacitor://localhost",
-            process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
+            "http://localhost", // Pour les tests locaux en production
+            "https://localhost", // Pour les tests HTTPS locaux
           ].filter(Boolean)
         : [
             "http://localhost:5173",
@@ -36,14 +37,25 @@ const corsOption = {
             "http://localhost:8082",
             "http://localhost:3000",
             "http://127.0.0.1:5173",
-            process.env.CORS_ORIGIN,
+            "capacitor://localhost",
+            "http://localhost",
+            "https://localhost",
           ].filter(Boolean);
 
     console.log(`🔍 Vérification CORS - Origin: ${origin}`);
     console.log(`📋 Origines autorisées:`, allowedOrigins);
 
+    // Vérification plus flexible pour les environnements mobiles
     if (allowedOrigins.includes(origin)) {
       callback(null, true);
+    } else if (origin.includes('localhost') || origin.includes('capacitor://')) {
+      // Autoriser toutes les variantes localhost et capacitor en développement
+      if (process.env.NODE_ENV !== 'production') {
+        callback(null, true);
+      } else {
+        console.log(`❌ Origine non autorisée en production: ${origin}`);
+        callback(new Error(`Origin ${origin} not allowed by CORS policy`));
+      }
     } else {
       console.log(`❌ Origine non autorisée: ${origin}`);
       callback(new Error(`Origin ${origin} not allowed by CORS policy`));
@@ -60,7 +72,7 @@ const corsOption = {
   ],
   exposedHeaders: ["Content-Range", "X-Content-Range"],
   optionsSuccessStatus: 200,
-  maxAge: 86400, // 24 heures 
+  maxAge: 86400, // 24 heures
 };
 
 // Initialize Express app
