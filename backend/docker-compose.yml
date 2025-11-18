@@ -1,5 +1,7 @@
 version: '3.8'
 
+name: tsarasoa_backend
+
 services:
   # Base de données MySQL
   mysql:

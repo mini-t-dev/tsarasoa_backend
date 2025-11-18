@@ -13,39 +13,54 @@ const { init } = require("./config/socket");
 dotenv.config();
 
 // Configuration CORS avec gestion des environnements
+// Configuration CORS avec gestion des environnements
 const corsOption = {
   origin: function (origin, callback) {
     // Permettre les requêtes sans origine (applications mobiles, Postman, etc.)
     if (!origin) return callback(null, true);
 
+    // Fonction pour splitter les origines depuis les variables d'environnement
+    const parseOrigins = (originsString) => {
+      if (!originsString) return [];
+      return originsString.split(',').map(s => s.trim()).filter(Boolean);
+    };
+
     // Définir les origines autorisées selon l'environnement
-    const allowedOrigins =
+    const baseOrigins = 
       process.env.NODE_ENV === "production"
         ? [
             "https://tsarasoa-lodge.vercel.app",
-            "https://tsarasoa.vercel.app",
+            "https://tsarasoa.vercel.app", 
             "https://tsarasoa.com",
             "https://www.tsarasoa.com",
             "capacitor://localhost",
-            process.env.CORS_ORIGIN, // Pour d'autres domaines en production si nécessaire
-          ].filter(Boolean)
+            "https://localhost",
+            "http://localhost"
+          ]
         : [
             "http://localhost:5173",
             "http://localhost:5174",
-            "http://localhost:8080",
+            "http://localhost:8080", 
             "http://localhost:8082",
             "http://localhost:3000",
             "http://127.0.0.1:5173",
-            process.env.CORS_ORIGIN,
-          ].filter(Boolean);
+            "capacitor://localhost",
+            "https://localhost",
+            "http://localhost"
+          ];
+
+    // Ajouter les origines depuis les variables d'environnement (correctement parsées)
+    const envOrigins = parseOrigins(process.env.CORS_ORIGIN);
+    const allowedOrigins = [...new Set([...baseOrigins, ...envOrigins])]; // Éviter les doublons
 
     console.log(`🔍 Vérification CORS - Origin: ${origin}`);
     console.log(`📋 Origines autorisées:`, allowedOrigins);
 
     if (allowedOrigins.includes(origin)) {
+      console.log(`✅ Origine ACCEPTÉE: ${origin}`);
       callback(null, true);
     } else {
-      console.log(`❌ Origine non autorisée: ${origin}`);
+      console.log(`❌ Origine REJETÉE: ${origin}`);
       callback(new Error(`Origin ${origin} not allowed by CORS policy`));
     }
   },
@@ -53,14 +68,14 @@ const corsOption = {
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
   allowedHeaders: [
     "Content-Type",
-    "Authorization",
+    "Authorization", 
     "X-Requested-With",
     "Accept",
     "Origin",
   ],
   exposedHeaders: ["Content-Range", "X-Content-Range"],
   optionsSuccessStatus: 200,
-  maxAge: 86400, // 24 heures 
+  maxAge: 86400,
 };
 
 // Initialize Express app
