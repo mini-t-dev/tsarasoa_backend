@@ -6,21 +6,26 @@ const Conge = db.conges;
 const Avance = db.avances;
 const { Op } = db.Sequelize;
 const { getDashboardNotifications } = require("./dashboard.controller");
-const { notifierNouvelEmploye } = require("../service/notification.service");
+const {
+  notifierNouvelEmploye,
+  notifierDemandeCongeEnAttente,
+} = require("../service/notification.service");
 
 // Créer un nouvel employé
 exports.createEmploye = async (req, res) => {
   try {
+    console.log(req.body);
     const employe = await Employe.create(req.body);
     const nouvelleNotification = await notifierNouvelEmploye(employe);
     console.log(
       "eefjgevfjeghfjheafgefehzgvfahefahzefazhef" + nouvelleNotification
     );
-    const dashboardData = await getDashboardNotifications();
+    // const dashboardData = await getDashboardNotifications();
     const io = getIo();
-    io.emit("notification", dashboardData.notifications);
+    io.emit("notification", nouvelleNotification);
     res.status(201).json(employe);
   } catch (error) {
+    console.log(error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -477,6 +482,7 @@ exports.createConge = async (req, res) => {
       });
     }
 
+    // Création du congé
     const conge = await Conge.create({
       employe_id,
       date_debut: startDate,
@@ -485,6 +491,19 @@ exports.createConge = async (req, res) => {
       commentaire,
       statut: "en_attente",
     });
+
+    // Récupérer l'employé
+    const employe = await Employe.findByPk(employe_id);
+
+    // Créer la notification
+    const nouvelleNotification = await notifierDemandeCongeEnAttente(
+      conge,
+      employe
+    );
+
+    // Émettre la notification via socket.io
+    const io = getIo();
+    io.emit("notification", nouvelleNotification);
 
     // Récupérer le congé avec les informations de l'employé
     const congeWithEmployee = await Conge.findByPk(conge.id, {
@@ -495,7 +514,8 @@ exports.createConge = async (req, res) => {
         },
       ],
     });
-    //io.emit("notification", dashboardData.notifications);
+
+    // Une seule réponse envoyée ici
     res.status(201).json(congeWithEmployee);
   } catch (error) {
     res.status(400).json({ message: error.message });

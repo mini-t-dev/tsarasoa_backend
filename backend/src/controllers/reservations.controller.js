@@ -99,7 +99,7 @@ exports.create = async (req, res) => {
       // Envoi au mail interne (administration)
       await sendReservationMail(
         "tradinggasy2@gmail.com",
-        "Nouvelle réservation - Tsarasoa Lodge",
+        "Nouvelle réservation - Tsarasoa",
         html
       );
 
@@ -107,7 +107,7 @@ exports.create = async (req, res) => {
       if (data.clientEmail) {
         await sendReservationMail(
           data.clientEmail,
-          "Confirmation de votre réservation - Tsarasoa Lodge",
+          "Confirmation de votre réservation - Tsarasoa",
           html
         );
       }
@@ -2195,12 +2195,15 @@ exports.findOneActivite = async (req, res) => {
         ],
       });
       if (!reservation) {
-        return res.status(404).json({ message: `Réservation avec ID=${id} non trouvée` });
+        return res
+          .status(404)
+          .json({ message: `Réservation avec ID=${id} non trouvée` });
       }
       await reservation.update({ statut: "confirme", updated_at: new Date() });
 
       // Générer le contenu du mail
-      const confirmationNumber = reservation.confirmationNumber || `RSV-${reservation.id}`;
+      const confirmationNumber =
+        reservation.confirmationNumber || `RSV-${reservation.id}`;
       const html = reservationTemplate({
         client: reservation.client,
         reservation,
@@ -2223,7 +2226,8 @@ exports.findOneActivite = async (req, res) => {
       console.error("Erreur lors de la confirmation de la réservation:", error);
       res.status(500).json({
         message:
-          error.message || `Une erreur est survenue lors de la confirmation de la réservation avec ID=${id}`,
+          error.message ||
+          `Une erreur est survenue lors de la confirmation de la réservation avec ID=${id}`,
       });
     }
     await sendReservationMail(

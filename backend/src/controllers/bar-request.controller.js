@@ -2,7 +2,13 @@ const db = require("../models");
 const SupplyRequest = db.bar_supply_request;
 const DrinkProduct = db.BarStock;
 
+const { getIo } = require("../config/socket");
+const {
+  notifierDemandeApprovisionnement,
+} = require("../service/notification.service");
+
 // Créer une nouvelle demande d'approvisionnement
+
 exports.create = async (req, res) => {
   try {
     const {
@@ -40,9 +46,19 @@ exports.create = async (req, res) => {
       prix_estime,
     });
 
+    // Créer la notification pour la nouvelle demande d'approvisionnement
+    const nouvelleNotification = await notifierDemandeApprovisionnement(
+      supplyRequest
+    );
+
+    // Émettre la notification via socket.io
+    const io = getIo();
+    io.emit("notification", nouvelleNotification);
+
     res.status(201).json({
       success: true,
       message: "Demande d'approvisionnement créée avec succès",
+      data: supplyRequest,
     });
   } catch (error) {
     console.log(error);

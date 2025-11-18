@@ -11,6 +11,11 @@ const Reservation = db.reservations;
 const Module = db.module;
 const { Op } = db.Sequelize;
 const sequelize = db.sequelize;
+const { getIo } = require("../config/socket");
+const {
+  notifierDemandeStock,
+  notifierPlanApprovisionnement,
+} = require("../service/notification.service");
 
 //creer une restriction
 exports.createRestriction = async (req, res) => {
@@ -527,6 +532,13 @@ exports.createStockRequest = async (req, res) => {
       fournisseur_suggere: fournisseur_suggere || null,
       prix_estime: prix_estime ? parseFloat(prix_estime) : null,
     });
+
+    // Créer la notification pour la nouvelle demande de stock
+    const nouvelleNotification = await notifierDemandeStock(demandeStock);
+
+    // Émettre la notification via socket.io
+    const io = getIo();
+    io.emit("notification", nouvelleNotification);
 
     res.status(201).json({
       success: true,
@@ -1513,13 +1525,21 @@ exports.createSupplyPlan = async (req, res) => {
       ],
     });
 
+    // Créer la notification pour le nouveau plan d'approvisionnement
+    const nouvelleNotification = await notifierPlanApprovisionnement(
+      newSupplyPlan
+    );
+
+    // Émettre la notification via socket.io
+    const io = getIo();
+    io.emit("notification", nouvelleNotification);
+
     res.status(201).json({
       success: true,
       message: "Plan d'approvisionnement créé avec succès",
       data: supplyPlanWithItems,
     });
   } catch (error) {
-    await transaction.rollback();
     console.error(
       "Erreur lors de la création du plan d'approvisionnement:",
       error

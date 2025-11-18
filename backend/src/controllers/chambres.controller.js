@@ -5,12 +5,21 @@ const { Op } = db.Sequelize;
 const { col } = db.Sequelize;
 const Reservation = db.reservations;
 const sequelize = db.sequelize;
+const { cloudinary } = require("../config/cloudinaryConfig");
 
+// Créer une nouvelle chambre
 // Créer une nouvelle chambre
 exports.create = async (req, res) => {
   try {
     console.log("BODY:", req.body);
     console.log("FILE:", req.file);
+
+    let imageUrl = null;
+
+    // Si une image est fournie, téléchargez-la vers Cloudinary
+    if (req.file) {
+      imageUrl = req.file.path; // Cloudinary retourne l'URL directement dans path
+    }
 
     const newChambre = await Chambre.create({
       number: req.body.number,
@@ -18,7 +27,7 @@ exports.create = async (req, res) => {
       capacity: req.body.capacity,
       statut: req.body.statut,
       description: req.body.description,
-      image: req.file ? `/uploads/${req.file.filename}` : null,
+      image: imageUrl, // Stocker l'URL de Cloudinary
     });
 
     // Créer des tarifs de saison si fournis
@@ -53,6 +62,7 @@ exports.create = async (req, res) => {
     });
   }
 };
+
 // Récupérer toutes les chambres
 exports.findAll = async (req, res) => {
   try {
@@ -401,12 +411,40 @@ exports.findOne = async (req, res) => {
 };
 
 // Mettre à jour une chambre
+
+// Mettre à jour une chambre
 exports.update = async (req, res) => {
   const { id } = req.params;
 
   try {
+    let imageUrl = req.body.existingImage; // Conserver l'image existante par défaut
+
+    // Si une nouvelle image est fournie, téléchargez-la vers Cloudinary
+    if (req.file) {
+      imageUrl = req.file.path;
+
+      // Optionnel: supprimer l'ancienne image de Cloudinary si nécessaire
+      if (req.body.existingImage && req.body.deleteOldImage === "true") {
+        try {
+          const publicId = req.body.existingImage
+            .split("/")
+            .pop()
+            .split(".")[0];
+          await cloudinary.uploader.destroy(publicId);
+        } catch (err) {
+          console.error(
+            "Erreur lors de la suppression de l'ancienne image:",
+            err
+          );
+        }
+      }
+    }
+
     const [updated] = await Chambre.update(
-      { ...req.body, image: req.file ? `/uploads/${req.file.filename}` : null },
+      {
+        ...req.body,
+        image: imageUrl,
+      },
       {
         where: { id },
       }

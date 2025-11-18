@@ -61,8 +61,97 @@ const notifierNouvelEmploye = async (employe) => {
   });
 };
 
+const notifierDemandeApprovisionnement = async (supplyRequest) => {
+  try {
+    const notification = await Notification.create({
+      titre: "Nouvelle demande d'approvisionnement",
+      message: `Une nouvelle demande pour ${supplyRequest.quantite_demandee} unités de ${supplyRequest.produit_nom} a été soumise.`,
+      type: "info",
+      module: "Bar",
+      id_lie: supplyRequest.id,
+      lu: false,
+      date_creation: new Date(),
+    });
+
+    return notification;
+  } catch (error) {
+    console.error("Erreur lors de la création de la notification:", error);
+    throw error;
+  }
+};
+
+const notifierPlanApprovisionnementBar = async (supplyPlan) => {
+  try {
+    const notification = await Notification.create({
+      titre: "Nouveau plan d'approvisionnement du bar",
+      message: `Un nouveau plan d'approvisionnement de type ${supplyPlan.type} pour la période ${supplyPlan.periode} a été créé pour le bar.`,
+      type: "info",
+      module: "Bar",
+      id_lie: supplyPlan.id,
+      lu: false,
+      date_creation: new Date(),
+    });
+
+    return notification;
+  } catch (error) {
+    console.error(
+      "Erreur lors de la création de la notification de plan d'approvisionnement du bar:",
+      error
+    );
+    throw error;
+  }
+};
+
+const notifierDemandeStock = async (demandeStock) => {
+  try {
+    const notification = await Notification.create({
+      titre: "Nouvelle demande de stock",
+      message: `Une nouvelle demande de ${demandeStock.quantite_demandee} unités de ${demandeStock.produit_nom} a été soumise par ${demandeStock.demandeur}.`,
+      type: "info",
+      id_lie: demandeStock.id,
+      module: "Cuisine",
+      lu: false,
+      date_creation: new Date(),
+    });
+
+    return notification;
+  } catch (error) {
+    console.error(
+      "Erreur lors de la création de la notification de demande de stock:",
+      error
+    );
+    throw error;
+  }
+};
+
+const notifierPlanApprovisionnement = async (supplyPlan) => {
+  try {
+    const notification = await Notification.create({
+      titre: "Nouveau plan d'approvisionnement",
+      message: `Un nouveau plan d'approvisionnement de type ${supplyPlan.type} pour la période ${supplyPlan.periode} a été créé.`,
+      type: "info",
+      module: "Cuisine",
+      id_lie: supplyPlan.id,
+      lu: false,
+      date_creation: new Date(),
+    });
+
+    return notification;
+  } catch (error) {
+    console.error(
+      "Erreur lors de la création de la notification de plan d'approvisionnement:",
+      error
+    );
+    throw error;
+  }
+};
+
 module.exports = {
   creerNotification,
   notifierDemandeCongeEnAttente,
   notifierNouvelEmploye,
+  notifierDemandeApprovisionnement,
+  notifierDemandeStock,
+  notifierPlanApprovisionnement,
+  notifierPlanApprovisionnementBar,
 };

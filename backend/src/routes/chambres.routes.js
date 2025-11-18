@@ -2,7 +2,11 @@ const express = require("express");
 const router = express.Router();
 // const { verifyToken, isAdmin } = require('../middlewares/auth.middleware');
 const chambresController = require("../controllers/chambres.controller");
-const upload = require("../config/multerConfig");
+// const upload = require("../config/multerConfig");
+
+const { storage } = require("../config/cloudinaryConfig");
+const multer = require("multer");
+const upload = multer({ storage });
 
 // Apply authentication middleware to all routes except GET routes for available information
 // router.use('/available', (req, res, next) => next());
@@ -42,7 +46,6 @@ router.post(
 
 // Update room
 router.put("/:id", upload.single("image"), chambresController.update);
-
 // Delete room
 router.delete("/:id", chambresController.delete);
 
@@ -61,10 +64,14 @@ router.post("/season/activate", async (req, res) => {
       { actif: true },
       { where: { saison } }
     );
-    return res.status(200).json({ message: "Saison activée", saison, affected });
+    return res
+      .status(200)
+      .json({ message: "Saison activée", saison, affected });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ message: "Erreur lors de l'activation de la saison" });
+    return res
+      .status(500)
+      .json({ message: "Erreur lors de l'activation de la saison" });
   }
 });
 

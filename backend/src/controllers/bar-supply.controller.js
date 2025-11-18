@@ -4,12 +4,17 @@ const SupplyPlan = db.bar_supply_plan;
 const SupplyPlanItem = db.bar_supply_plan_item;
 const DrinkProduct = db.BarStock;
 
-// Créer un nouveau plan d'approvisionnement
+const { getIo } = require("../config/socket");
+const {
+  notifierPlanApprovisionnementBar,
+} = require("../service/notification.service");
+
 exports.create = async (req, res) => {
   const transaction = await db.sequelize.transaction();
 
   try {
     const { periode, type, produits } = req.body;
+    console.log("test", req.body);
 
     // Valider que les produits existent
     if (!produits || !Array.isArray(produits) || produits.length === 0) {
@@ -33,7 +38,16 @@ exports.create = async (req, res) => {
     // Créer les éléments du plan
     const planItems = [];
     for (const item of produits) {
-      // Vérifier que le produit existe
+      // Vérifier que le produit existe et que l'ID est valide
+      if (!item.produit_id) {
+        // Vérifie simplement que l'ID existe et n'est pas vide
+        await transaction.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `ID de produit manquant pour un des éléments du plan.`,
+        });
+      }
+
       const product = await DrinkProduct.findByPk(item.produit_id, {
         transaction,
       });
@@ -79,6 +93,15 @@ exports.create = async (req, res) => {
         },
       ],
     });
+
+    // Créer la notification pour le nouveau plan d'approvisionnement du bar
+    const nouvelleNotification = await notifierPlanApprovisionnementBar(
+      createdPlan
+    );
+
+    // Émettre la notification via socket.io
+    const io = getIo();
+    io.emit("notification", nouvelleNotification);
 
     res.status(201).json({
       success: true,
