@@ -13,6 +13,7 @@ const { init } = require("./config/socket");
 dotenv.config();
 
 // Configuration CORS avec gestion des environnements
+// Configuration CORS avec gestion des environnements
 const corsOption = {
   origin: function (origin, callback) {
     // Permettre les requêtes sans origine (applications mobiles, Postman, etc.)
@@ -56,9 +57,10 @@ const corsOption = {
     console.log(`📋 Origines autorisées:`, allowedOrigins);
 
     if (allowedOrigins.includes(origin)) {
+      console.log(`✅ Origine ACCEPTÉE: ${origin}`);
       callback(null, true);
     } else {
-      console.log(`❌ Origine non autorisée: ${origin}`);
+      console.log(`❌ Origine REJETÉE: ${origin}`);
       callback(new Error(`Origin ${origin} not allowed by CORS policy`));
     }
   },
