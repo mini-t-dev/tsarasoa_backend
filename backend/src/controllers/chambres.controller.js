@@ -5,9 +5,9 @@ const { Op } = db.Sequelize;
 const { col } = db.Sequelize;
 const Reservation = db.reservations;
 const sequelize = db.sequelize;
+const ReservationChambre = db.reservation_chambres;
 const { cloudinary } = require("../config/cloudinaryConfig");
 
-// Créer une nouvelle chambre
 // Créer une nouvelle chambre
 exports.create = async (req, res) => {
   try {
@@ -85,8 +85,6 @@ exports.findChambresLibres = async (req, res) => {
     const { dateDebut, dateFin, heureArrivee, heureDepart, reservationId } =
       req.body;
 
-    console.log({ test: req.query, body: req.body });
-
     // Validation des paramètres
     if (!dateDebut || !dateFin) {
       return res.status(400).json({
@@ -110,160 +108,91 @@ exports.findChambresLibres = async (req, res) => {
       });
     }
 
-    // Définir les heures par défaut si non fournies
     const heureArriveeRecherche = heureArrivee || "14:00:00";
     const heureDepartRecherche = heureDepart || "12:00:00";
-
-    // Créer des timestamps complets avec date + heure
     const dateTimeDebut = `${dateDebut} ${heureArriveeRecherche}`;
     const dateTimeFin = `${dateFin} ${heureDepartRecherche}`;
 
-    // Construire la condition WHERE pour exclure les réservations qui se chevauchent
-    const whereCondition = {
-      statut: {
-        [Op.in]: ["confirme", "en_attente"],
-      },
-      [Op.or]: [
-        // Cas 1: La réservation existante commence pendant notre période
-        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
-        //          Réservation existe: 2024-01-12 14:00 → 2024-01-20 12:00
-        {
-          [Op.and]: [
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_debut"),
-                " ",
-                sequelize.col("heure_arrivee")
-              ),
-              {
-                [Op.lt]: dateTimeFin,
-              }
-            ),
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_debut"),
-                " ",
-                sequelize.col("heure_arrivee")
-              ),
-              {
-                [Op.gte]: dateTimeDebut,
-              }
-            ),
-          ],
-        },
-        // Cas 2: La réservation existante se termine pendant notre période
-        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
-        //          Réservation existe: 2024-01-05 14:00 → 2024-01-12 12:00
-        {
-          [Op.and]: [
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_fin"),
-                " ",
-                sequelize.col("heure_depart")
-              ),
-              {
-                [Op.gt]: dateTimeDebut,
-              }
-            ),
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_fin"),
-                " ",
-                sequelize.col("heure_depart")
-              ),
-              {
-                [Op.lte]: dateTimeFin,
-              }
-            ),
-          ],
-        },
-        // Cas 3: La réservation existante englobe complètement notre période
-        // Exemple: Nous voulons 2024-01-10 14:00 → 2024-01-15 12:00
-        //          Réservation existe: 2024-01-05 14:00 → 2024-01-20 12:00
-        {
-          [Op.and]: [
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_debut"),
-                " ",
-                sequelize.col("heure_arrivee")
-              ),
-              {
-                [Op.lte]: dateTimeDebut,
-              }
-            ),
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_fin"),
-                " ",
-                sequelize.col("heure_depart")
-              ),
-              {
-                [Op.gte]: dateTimeFin,
-              }
-            ),
-          ],
-        },
-        // Cas 4: Notre période englobe complètement la réservation existante
-        // Exemple: Nous voulons 2024-01-05 14:00 → 2024-01-20 12:00
-        //          Réservation existe: 2024-01-10 14:00 → 2024-01-15 12:00
-        {
-          [Op.and]: [
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_debut"),
-                " ",
-                sequelize.col("heure_arrivee")
-              ),
-              {
-                [Op.gte]: dateTimeDebut,
-              }
-            ),
-            sequelize.where(
-              sequelize.fn(
-                "CONCAT",
-                sequelize.col("date_fin"),
-                " ",
-                sequelize.col("heure_depart")
-              ),
-              {
-                [Op.lte]: dateTimeFin,
-              }
-            ),
-          ],
-        },
-      ],
-    };
+    // --- NOUVELLE LOGIQUE EN TROIS ÉTAPES ---
 
-    // Si on modifie une réservation existante, l'exclure de la recherche
-    if (reservationId) {
-      whereCondition.id = {
-        [Op.ne]: reservationId,
-      };
+    // ÉTAPE 1: Trouver toutes les réservations qui se chevauchent avec la période demandée
+    const conflictingReservations = await Reservation.findAll({
+      attributes: ["id"], // Nous n'avons besoin que de l'ID de la réservation
+      where: {
+        statut: {
+          [Op.in]: ["confirme", "en_attente"],
+        },
+        // La logique de chevauchement standard est : (DébutRéservation < FinRecherche) ET (FinRéservation > DébutRecherche)
+        [Op.and]: [
+          sequelize.where(
+            sequelize.fn(
+              "CONCAT",
+              sequelize.col("date_debut"),
+              " ",
+              sequelize.col("heure_arrivee")
+            ),
+            { [Op.lt]: dateTimeFin }
+          ),
+          sequelize.where(
+            sequelize.fn(
+              "CONCAT",
+              sequelize.col("date_fin"),
+              " ",
+              sequelize.col("heure_depart")
+            ),
+            { [Op.gt]: dateTimeDebut }
+          ),
+        ],
+        // Si on modifie une réservation, l'exclure de la recherche
+        ...(reservationId && { id: { [Op.ne]: reservationId } }),
+      },
+      raw: true,
+    });
+
+    // Si aucune réservation n'est en conflit, alors toutes les chambres (non en maintenance) sont libres.
+    if (conflictingReservations.length === 0) {
+      const toutesLesChambres = await Chambre.findAll({
+        where: { statut: { [Op.ne]: "maintenance" } }, // Exclure les chambres en maintenance
+        attributes: [
+          "id",
+          "number",
+          "type",
+          "capacity",
+          [col("tarifs.prix"), "price"],
+        ],
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: false,
+          },
+        ],
+        order: [["number", "ASC"]],
+      });
+      return res.status(200).json({
+        success: true,
+        chambres: toutesLesChambres,
+      });
     }
 
-    // Trouver les chambres qui ont des réservations qui se chevauchent
-    const chambresOccupees = await Reservation.findAll({
+    // ÉTAPE 2: Trouver les IDs des chambres liées à ces réservations conflictuelles via la table de jonction
+    const conflictingReservationIds = conflictingReservations.map((r) => r.id);
+
+    const chambresOccupees = await ReservationChambre.findAll({
       attributes: ["chambre_id"],
-      where: whereCondition,
-      group: ["chambre_id"],
+      where: {
+        reservation_id: {
+          [Op.in]: conflictingReservationIds,
+        },
+      },
       raw: true,
     });
 
     // Extraire les IDs des chambres occupées
-    const chambresOccupeesIds = chambresOccupees.map(
-      (reservation) => reservation.chambre_id
-    );
+    const chambresOccupeesIds = chambresOccupees.map((link) => link.chambre_id);
 
-    // Trouver toutes les chambres disponibles
+    // ÉTAPE 3: Trouver toutes les chambres qui ne sont PAS dans la liste des chambres occupées
     const chambresLibres = await Chambre.findAll({
       attributes: [
         "id",
@@ -275,15 +204,16 @@ exports.findChambresLibres = async (req, res) => {
       where: {
         id: {
           [Op.notIn]:
-            chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [0],
+            chambresOccupeesIds.length > 0 ? chambresOccupeesIds : [null], // Utiliser [null] si la liste est vide pour éviter une erreur SQL
         },
+        statut: { [Op.ne]: "maintenance" }, // Ne pas proposer les chambres en maintenance
       },
       include: [
         {
           model: ChambreTarif,
           as: "tarifs",
           where: { actif: true },
-          required: false,
+          required: false, // `required: false` car une chambre pourrait n'avoir aucun tarif actif pour le moment
           attributes: [],
         },
       ],

@@ -1,8 +1,11 @@
-const db = require('../models');
+const db = require("../models");
 const Client = db.clients;
 const Reservation = db.reservations;
 const Chambre = db.chambres;
 const ChambreTarif = db.ChambreTarif;
+const TypeActivite = db.TypeActivite;
+const ReservationActivite = db.ReservationActivite;
+const Activite = db.Activite;
 const { col } = db.Sequelize;
 
 // Créer un nouveau client
@@ -12,7 +15,9 @@ exports.create = async (req, res) => {
     res.status(201).json(newClient);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la création du client'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la création du client",
     });
   }
 };
@@ -25,82 +30,107 @@ exports.findAll = async (req, res) => {
       include: [
         {
           model: Reservation,
-          as: 'reservations',
+          as: "reservations",
           include: [
             {
               model: Chambre,
-              as: 'chambre',
-              attributes: ['type'],
+              as: "chambres", // CORRECTION 1 : Utiliser l'alias 'chambres' (pluriel)
+              attributes: ["id", "number", "type"], // Récupérer aussi le numéro et le type
               include: [
                 {
                   model: ChambreTarif,
-                  as: 'tarifs',
+                  as: "tarifs",
                   where: { actif: true },
                   required: false,
-                  attributes: ['prix']
-                }
-              ]
+                  attributes: ["prix"],
+                },
+              ],
             },
             {
-              model: db.ReservationActivite,
-              as: 'activites',
-              attributes: ['id', 'type_activite_id', 'createdAt', 'updatedAt'],
+              model: ReservationActivite,
+              as: "activites",
+              attributes: ["id", "type_activite_id", "createdAt", "updatedAt"],
               include: [
                 {
-                  model: db.TypeActivite,
-                  as: 'typeActivite',
-                  attributes: ['id', 'type', 'prix'],
+                  model: TypeActivite,
+                  as: "typeActivite",
+                  attributes: ["id", "type", "prix"],
                   include: [
                     {
-                      model: db.Activite,
-                      as: 'activite',
-                      attributes: ['id', 'nom']
-                    }
-                  ]
-                }
-              ]
-            }
+                      model: Activite,
+                      as: "activite",
+                      attributes: ["id", "nom"],
+                    },
+                  ],
+                },
+              ],
+            },
           ],
-          attributes: ['id', 'date_debut', 'date_fin']
-        }
-      ]
+          attributes: ["id", "date_debut", "date_fin", "statut"],
+        },
+      ],
     });
 
     // Transformer les données selon l'interface Client
-    const formattedClients = clients.map(client => {
+    const formattedClients = clients.map((client) => {
       const clientData = client.toJSON();
-      
+
       // Construire l'historique des séjours
-      const stayHistory = clientData.reservations?.map(reservation => {
-        const checkIn = new Date(reservation.date_debut);
-        const checkOut = new Date(reservation.date_fin);
-        const timeDiff = checkOut.getTime() - checkIn.getTime();
-        const days = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)); // nombre de jours
-        const pricePerDay = parseFloat(reservation.chambre?.price || reservation.chambre?.tarifs?.[0]?.prix || '0');
-        const roomTotal = pricePerDay * (isFinite(days) && days > 0 ? days : 0);
+      const stayHistory =
+        clientData.reservations?.map((reservation) => {
+          const checkIn = new Date(reservation.date_debut);
+          const checkOut = new Date(reservation.date_fin);
+          const timeDiff = checkOut.getTime() - checkIn.getTime();
+          const days = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)); // nombre de jours
 
-        const activitiesTotal = (reservation.activites || []).reduce((sum, resAct) => {
-          const price = parseFloat(resAct?.typeActivite?.prix || 0);
-          return sum + (isNaN(price) ? 0 : price);
-        }, 0);
+          // CORRECTION 2 : Gérer le cas où il y a plusieurs chambres
+          // Calculer le prix total en additionnant le prix de toutes les chambres
+          const roomsTotal = (reservation.chambres || []).reduce(
+            (sum, chambre) => {
+              const pricePerDay = parseFloat(chambre?.tarifs?.[0]?.prix || "0");
+              return (
+                sum + pricePerDay * (isFinite(days) && days > 0 ? days : 0)
+              );
+            },
+            0
+          );
 
-        const total = roomTotal + activitiesTotal;
+          const activitiesTotal = (reservation.activites || []).reduce(
+            (sum, resAct) => {
+              const price = parseFloat(resAct?.typeActivite?.prix || 0);
+              return sum + (isNaN(price) ? 0 : price);
+            },
+            0
+          );
 
-        // Déterminer un libellé si pas de chambre: utiliser un libellé d'activité ou 'Activités'
-        const roomType = reservation.chambre?.type || (reservation.activites?.[0]?.typeActivite?.activite?.nom ? `Activités: ${reservation.activites[0].typeActivite.activite.nom}` : 'Activités');
+          const total = roomsTotal + activitiesTotal;
 
-        return {
-          reservationId: reservation.id.toString(),
-          checkIn: reservation.date_debut,
-          checkOut: reservation.date_fin,
-          roomType,
-          totalAmount: total,
-        };
-      }) || [];
+          // CORRECTION 3 : Créer une chaîne de caractères pour les types de chambres
+          const roomTypes = (reservation.chambres || [])
+            .map((chambre) => `Ch. ${chambre.number} (${chambre.type})`)
+            .join(", ");
+
+          const roomType =
+            roomTypes ||
+            (reservation.activites?.[0]?.typeActivite?.activite?.nom
+              ? `Activités: ${reservation.activites[0].typeActivite.activite.nom}`
+              : "Activités");
+
+          return {
+            reservationId: reservation.id.toString(),
+            checkIn: reservation.date_debut,
+            checkOut: reservation.date_fin,
+            roomType,
+            totalAmount: total,
+          };
+        }) || [];
 
       // Calculer les statistiques
       const totalStays = stayHistory.length;
-      const totalSpent = stayHistory.reduce((sum, stay) => sum + stay.totalAmount, 0);
+      const totalSpent = stayHistory.reduce(
+        (sum, stay) => sum + stay.totalAmount,
+        0
+      );
       const vipStatus = totalStays >= 5 || totalSpent >= 1000;
 
       return {
@@ -113,13 +143,13 @@ exports.findAll = async (req, res) => {
         totalStays: totalStays,
         totalSpent: totalSpent,
         vipStatus: vipStatus,
-        createdAt: clientData.createdAt || new Date().toISOString()
+        createdAt: clientData.createdAt || new Date().toISOString(),
       };
     });
 
     res.status(200).json(formattedClients);
   } catch (error) {
-    console.error('Erreur lors de la récupération des clients:', error);
+    console.error("Erreur lors de la récupération des clients:", error);
     res.status(500).json({ message: error.message });
   }
 };
@@ -127,43 +157,45 @@ exports.findAll = async (req, res) => {
 // Rechercher des clients par nom, email ou téléphone
 exports.search = async (req, res) => {
   const { term } = req.query;
-  
+
   if (!term) {
-    return res.status(400).json({ message: 'Terme de recherche requis' });
+    return res.status(400).json({ message: "Terme de recherche requis" });
   }
-  
+
   try {
     const clients = await Client.findAll({
       where: {
         [db.Sequelize.Op.or]: [
-          { 
-            nom: { 
-              [db.Sequelize.Op.like]: `%${term}%` 
-            } 
+          {
+            nom: {
+              [db.Sequelize.Op.like]: `%${term}%`,
+            },
           },
-          { 
-            prenom: { 
-              [db.Sequelize.Op.like]: `%${term}%` 
-            } 
+          {
+            prenom: {
+              [db.Sequelize.Op.like]: `%${term}%`,
+            },
           },
-          { 
-            email: { 
-              [db.Sequelize.Op.like]: `%${term}%` 
-            } 
+          {
+            email: {
+              [db.Sequelize.Op.like]: `%${term}%`,
+            },
           },
-          { 
-            telephone: { 
-              [db.Sequelize.Op.like]: `%${term}%` 
-            } 
-          }
-        ]
-      }
+          {
+            telephone: {
+              [db.Sequelize.Op.like]: `%${term}%`,
+            },
+          },
+        ],
+      },
     });
-    
+
     res.status(200).json(clients);
   } catch (error) {
     res.status(500).json({
-      message: error.message || 'Une erreur est survenue lors de la recherche des clients'
+      message:
+        error.message ||
+        "Une erreur est survenue lors de la recherche des clients",
     });
   }
 };
@@ -171,18 +203,22 @@ exports.search = async (req, res) => {
 // Get un client par son ID
 exports.findOne = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const client = await Client.findByPk(id);
-    
+
     if (!client) {
-      return res.status(404).json({ message: `Client avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Client avec ID=${id} non trouvé` });
     }
-    
+
     res.status(200).json(client);
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la récupération du client avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la récupération du client avec ID=${id}`,
     });
   }
 };
@@ -190,20 +226,24 @@ exports.findOne = async (req, res) => {
 // Update un client
 exports.update = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const [updated] = await Client.update(req.body, {
-      where: { id }
+      where: { id },
     });
-    
+
     if (updated === 0) {
-      return res.status(404).json({ message: `Client avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Client avec ID=${id} non trouvé` });
     }
-    
-    res.status(200).json({ message: 'Client mis à jour avec succès' });
+
+    res.status(200).json({ message: "Client mis à jour avec succès" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la mise à jour du client avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la mise à jour du client avec ID=${id}`,
     });
   }
 };
@@ -211,20 +251,24 @@ exports.update = async (req, res) => {
 // Delete un client
 exports.delete = async (req, res) => {
   const { id } = req.params;
-  
+
   try {
     const deleted = await Client.destroy({
-      where: { id }
+      where: { id },
     });
-    
+
     if (deleted === 0) {
-      return res.status(404).json({ message: `Client avec ID=${id} non trouvé` });
+      return res
+        .status(404)
+        .json({ message: `Client avec ID=${id} non trouvé` });
     }
-    
-    res.status(200).json({ message: 'Client supprimé avec succès' });
+
+    res.status(200).json({ message: "Client supprimé avec succès" });
   } catch (error) {
     res.status(500).json({
-      message: error.message || `Une erreur est survenue lors de la suppression du client avec ID=${id}`
+      message:
+        error.message ||
+        `Une erreur est survenue lors de la suppression du client avec ID=${id}`,
     });
   }
-}; 
+};

@@ -7,6 +7,7 @@ const Prestation = db.prestations;
 const Activite = db.Activite;
 const TypeActivite = db.TypeActivite;
 const ReservationActivite = db.ReservationActivite;
+const ReservationChambre = db.reservation_chambres;
 const { Op } = db.Sequelize;
 const { fn, col } = db.Sequelize;
 const sequelize = db.sequelize;
@@ -29,25 +30,29 @@ exports.create = async (req, res) => {
   try {
     const data = req.body;
 
-    console.log("les data sont ", data);
+    // LOG 1: Vérifiez les données brutes reçues du frontend
+    console.log("ÉTAPE 1: Données reçues du frontend:", data);
 
     // Validation des données requises
     if (
       !data.clientName ||
-      /*!data.clientEmail ||*/
       !data.checkIn ||
       !data.checkOut ||
-      !data.roomType
+      !data.chambreIds || // Changé de `roomType` et `chambreId` à `chambreIds`
+      !Array.isArray(data.chambreIds) || // S'assurer que c'est un tableau
+      data.chambreIds.length === 0 // S'assurer que le tableau n'est pas vide
     ) {
       await transaction.rollback();
       return res.status(400).json({
         message:
-          "Données requises manquantes (clientName, checkIn, checkOut, roomType)",
+          "Données requises manquantes (clientName, checkIn, checkOut, chambreIds)",
       });
     }
-    let client = new Client();
-    // 1. Créer un client
+
+    let client;
+    // 1. Créer un client (logique inchangée)
     if (!data.clientId) {
+      console.log("ÉTAPE 2: Création d'un nouveau client...");
       client = await Client.create(
         {
           nom: data.clientName.split(" ")[0] || data.clientName,
@@ -57,82 +62,72 @@ exports.create = async (req, res) => {
         },
         { transaction }
       );
+      console.log("ÉTAPE 2.1: Client créé avec l'ID:", client.id);
     } else if (data.clientId) {
+      console.log(
+        "ÉTAPE 2: Utilisation d'un client existant avec l'ID:",
+        data.clientId
+      );
       client = await Client.findOne({
-        where: {
-          id: data.clientId,
-        },
+        where: { id: data.clientId },
+        transaction,
       });
+      if (!client) {
+        await transaction.rollback();
+        return res.status(404).json({ message: "Client non trouvé" });
+      }
     }
 
-    // 4. Générer un numéro de confirmation unique
+    // 4. Générer un numéro de confirmation unique (inchangé)
     const confirmationNumber = generateConfirmationNumber();
 
-    // 5. Créer la réservation
+    // 5. Créer la réservation SANS `chambre_id`
+    console.log("ÉTAPE 3: Création de la réservation principale...");
     const reservation = await Reservation.create(
       {
         client_id: client.id,
-        chambre_id: data.chambreId,
         date_debut: data.checkIn,
         date_fin: data.checkOut,
         heure_arrivee: data.checkInTime || "14:00:00",
         heure_depart: data.checkOutTime || "12:00:00",
         number_of_guests: data.numberOfGuests || 1,
         statut: "en_attente",
-        created_at: new Date(),
-        updated_at: new Date(),
+        source: data.source || "backend",
       },
       { transaction }
     );
+    console.log(
+      "ÉTAPE 3.1: Réservation principale créée avec l'ID:",
+      reservation.id
+    );
 
-    // Récupérer les informations de la chambre
-    const chambre = await Chambre.findByPk(data.chambreId);
-
-    const html = reservationTemplate({
-      client,
-      reservation,
-      confirmationNumber,
-      chambre,
-    });
-
-    if (data.source === "site") {
-      // Envoi au mail interne (administration)
-      await sendReservationMail(
-        "tradinggasy2@gmail.com",
-        "Nouvelle réservation - Tsarasoa",
-        html
-      );
-
-      // Envoi au client si son email est renseigné
-      if (data.clientEmail) {
-        await sendReservationMail(
-          data.clientEmail,
-          "Confirmation de votre réservation - Tsarasoa",
-          html
-        );
-      }
-    }
+    // 6. Lier les chambres à la réservation
+    console.log(
+      "ÉTAPE 4: Association des chambres à la réservation. IDs des chambres:",
+      data.chambreIds
+    );
+    const chambreLinks = data.chambreIds.map((chambreId) => ({
+      reservation_id: reservation.id,
+      chambre_id: chambreId,
+    }));
+    await ReservationChambre.bulkCreate(chambreLinks, { transaction });
+    console.log("ÉTAPE 4.1: Associations chambres-réservation créées.");
 
     // 7. Traiter les activités sélectionnées
     if (data.activities && data.activities.length > 0) {
+      console.log("ÉTAPE 5: Ajout des activités à la réservation...");
       const reservationActivites = [];
 
-      console.log("test *****************************");
-
       for (const activityTypeKey of data.activities) {
-        //const [activityId, typeId] = activityTypeKey.id.split('-');
-
         // Vérifier que le type d'activité existe
         const typeActivite = await TypeActivite.findOne({
           where: {
             id: activityTypeKey.typeActiviteId,
           },
+          transaction,
         });
 
-        console.log(" type ", activityTypeKey.typeActiviteId);
-
         if (typeActivite) {
-          console.log("activity type", typeActivite);
           reservationActivites.push({
             reservation_id: reservation.id,
             type_activite_id: activityTypeKey.typeActiviteId,
@@ -145,15 +140,63 @@ exports.create = async (req, res) => {
         await ReservationActivite.bulkCreate(reservationActivites, {
           transaction,
         });
+        console.log("ÉTAPE 5.1: Associations activités-réservation créées.");
       }
     }
 
-    // Commit de la transaction
-    await transaction.commit();
+    // 8. ENVOI D'EMAIL (optionnel, peut être source d'erreur)
+    // Si vous suspectez un problème ici, vous pouvez commenter ce bloc pour tester.
+    try {
+      console.log("ÉTAPE 6: Préparation de l'email...");
+      const chambres = await Chambre.findAll({
+        where: { id: data.chambreIds },
+        attributes: ["id", "number", "type"], // Ne récupérer que le nécessaire
+        transaction,
+      });
 
-    // Récupérer la réservation complète avec les relations
+      const html = reservationTemplate({
+        client,
+        reservation,
+        confirmationNumber,
+        chambres, // Passer le tableau de chambres
+      });
+
+      if (data.source === "site") {
+        await sendReservationMail(
+          "tradinggasy2@gmail.com",
+          "Nouvelle réservation - Tsarasoa",
+          html
+        );
+        if (data.clientEmail) {
+          await sendReservationMail(
+            data.clientEmail,
+            "Confirmation de votre réservation - Tsarasoa",
+            html
+          );
+        }
+      }
+      console.log("ÉTAPE 6.1: Email envoyé avec succès.");
+    } catch (emailError) {
+      // Si l'email échoue, on ne veut pas faire échouer toute la réservation.
+      // On log l'erreur et on continue.
+      console.error(
+        "ÉTAPE 6.2: Erreur lors de l'envoi de l'email (la réservation sera tout de même créée):",
+        emailError
+      );
+    }
+
+    // 9. Commit de la transaction (ÉTAPE CRUCIALE)
+    console.log("ÉTAPE 7: Validation de la transaction (commit)...");
+    await transaction.commit();
+    console.log("ÉTAPE 7.1: Transaction validée avec succès !");
+
+    // 10. Récupérer la réservation complète avec les nouvelles relations
     const reservationComplete = await Reservation.findByPk(reservation.id, {
       include: [
+        {
+          model: Chambre,
+          as: "chambres",
+        },
         {
           model: ReservationActivite,
           as: "activites",
@@ -167,10 +210,12 @@ exports.create = async (req, res) => {
       confirmationNumber: confirmationNumber,
     });
   } catch (error) {
-    // await transaction.rollback();
-    console.error("Erreur lors de la création de la réservation:", error);
+    // ÉTAPE CRUCIALE : En cas d'erreur, on annule TOUT
+    await transaction.rollback();
+    console.error("ERREUR: La transaction a été annulée (rollback).", error);
     res.status(500).json({
-      message: error.message || "Erreur lors de la réservation",
+      message:
+        error.message || "Une erreur est survenue lors de la réservation",
     });
   }
 };
@@ -671,14 +716,15 @@ exports.update = async (req, res) => {
     const reservationId = req.params.id;
     const data = req.body;
 
-    console.log("Données de modification reçues:", data);
-
     // Vérifier si la réservation existe
     const existingReservation = await Reservation.findByPk(reservationId, {
       include: [
+        { model: Client, as: "client" },
+        { model: Chambre, as: "chambres" }, // Utiliser le bon alias ici aussi
         {
           model: ReservationActivite,
           as: "activites",
+          include: [{ model: TypeActivite, as: "typeActivite" }],
         },
       ],
       transaction,
@@ -686,171 +732,121 @@ exports.update = async (req, res) => {
 
     if (!existingReservation) {
       await transaction.rollback();
-      return res.status(404).json({
-        message: "Réservation non trouvée",
-      });
+      return res.status(404).json({ message: "Réservation non trouvée" });
     }
 
     // Validation des données requises
     if (
       !data.clientName ||
-      !data.clientEmail ||
       !data.checkIn ||
-      !data.checkOut
+      !data.checkOut ||
+      !data.chambreIds ||
+      !Array.isArray(data.chambreIds)
     ) {
       await transaction.rollback();
       return res.status(400).json({
         message:
-          "Données requises manquantes (clientName, clientEmail, checkIn, checkOut)",
+          "Données requises manquantes ou invalides (clientName, checkIn, checkOut, chambreIds)",
       });
     }
-
-    let client;
 
     // 1. Gérer le client (nouveau ou existant)
+    let client;
     if (data.clientId) {
-      // Récupérer le client existant
-      client = await Client.findOne({
-        where: {
-          id: data.clientId,
-        },
-        transaction,
-      });
-
+      client = await Client.findByPk(data.clientId, { transaction });
       if (!client) {
         await transaction.rollback();
-        return res.status(404).json({
-          message: "Client non trouvé",
-        });
+        return res.status(404).json({ message: "Client non trouvé" });
       }
-
-      // Mettre à jour les informations du client si nécessaire
-      if (
-        data.clientName !== `${client.nom} ${client.prenom}` ||
-        data.clientEmail !== client.mail ||
-        data.clientPhone !== client.telephone
-      ) {
-        await client.update(
-          {
-            nom: data.clientName.split(" ")[0] || data.clientName,
-            prenom: data.clientName.split(" ").slice(1).join(" ") || "",
-            mail: data.clientEmail,
-            telephone: data.clientPhone || "",
-          },
-          { transaction }
-        );
-      }
-    }
-
-    // 2. Vérifier la disponibilité de la chambre pour les nouvelles dates
-    // (seulement si les dates ou la chambre ont changé)
-    const datesChanged =
-      existingReservation.date_debut !== data.checkIn ||
-      existingReservation.date_fin !== data.checkOut;
-    const chambreChanged = existingReservation.chambre_id !== data.chambreId;
-
-    if (datesChanged || chambreChanged) {
-      const conflits = await Reservation.findOne({
-        where: {
-          chambre_id: data.chambreId,
-          id: { [Op.ne]: reservationId }, // Exclure la réservation actuelle
-          statut: { [Op.notIn]: ["cancelled", "checked-out"] },
-          [Op.or]: [
-            {
-              date_debut: { [Op.between]: [data.checkIn, data.checkOut] },
-            },
-            {
-              date_fin: { [Op.between]: [data.checkIn, data.checkOut] },
-            },
-            {
-              [Op.and]: [
-                { date_debut: { [Op.lte]: data.checkIn } },
-                { date_fin: { [Op.gte]: data.checkOut } },
-              ],
-            },
-          ],
+      // Mettre à jour le client si nécessaire
+      await client.update(
+        {
+          nom: data.clientName.split(" ")[0] || data.clientName,
+          prenom: data.clientName.split(" ").slice(1).join(" ") || "",
+          mail: data.clientEmail || client.mail,
+          telephone: data.clientPhone || client.telephone,
         },
-        transaction,
-      });
-
-      if (conflits) {
-        await transaction.rollback();
-        return res.status(400).json({
-          message: "La chambre n'est pas disponible pour ces dates",
-        });
-      }
+        { transaction }
+      );
+    } else {
+      // Créer un nouveau client si aucun ID n'est fourni
+      client = await Client.create(
+        {
+          nom: data.clientName.split(" ")[0] || data.clientName,
+          prenom: data.clientName.split(" ").slice(1).join(" ") || "",
+          mail: data.clientEmail || null,
+          telephone: data.clientPhone || "",
+        },
+        { transaction }
+      );
     }
 
-    // 3. Mettre à jour la réservation
+    // 2. Mettre à jour la réservation principale (sans les chambres)
     await existingReservation.update(
       {
         client_id: client.id,
-        chambre_id: data.chambreId,
         date_debut: data.checkIn,
         date_fin: data.checkOut,
-        number_of_guests:
-          data.numberOfGuests || existingReservation.number_of_guests || 1,
+        heure_arrivee: data.checkInTime || "14:00:00",
+        heure_depart: data.checkOutTime || "12:00:00",
+        number_of_guests: data.numberOfGuests || 1,
         // statut: data.status || existingReservation.statut,
-        updated_at: new Date(),
       },
       { transaction }
     );
 
-    // 4. Supprimer les anciennes activités
-    await ReservationActivite.destroy({
-      where: {
-        reservation_id: reservationId,
-      },
+    // 3. Mettre à jour les associations de chambres
+    // Supprimer les anciennes associations
+    await ReservationChambre.destroy({
+      where: { reservation_id: reservationId },
       transaction,
     });
 
-    // 5. Ajouter les nouvelles activités
-    if (data.activities && data.activities.length > 0) {
-      const reservationActivites = [];
-
-      console.log("Traitement des activités de modification");
-
-      for (const activityTypeKey of data.activities) {
-        // Vérifier que le type d'activité existe
-        const typeActivite = await TypeActivite.findOne({
-          where: {
-            id: activityTypeKey.typeActiviteId,
-          },
-          transaction,
-        });
-
-        console.log("Type d'activité trouvé:", activityTypeKey.typeActiviteId);
-
-        if (typeActivite) {
-          console.log("Ajout de l'activité:", typeActivite);
-          reservationActivites.push({
-            reservation_id: reservationId,
-            type_activite_id: activityTypeKey.typeActiviteId,
-          });
-        }
-      }
-
-      // Créer les nouvelles associations réservation-activités
-      if (reservationActivites.length > 0) {
-        await ReservationActivite.bulkCreate(reservationActivites, {
-          transaction,
-        });
-      }
+    // Créer les nouvelles associations
+    const newChambreIds = data.chambreIds || [];
+    if (newChambreIds.length > 0) {
+      const newChambreLinks = newChambreIds.map((chambreId) => ({
+        reservation_id: reservationId,
+        chambre_id: chambreId,
+      }));
+      await ReservationChambre.bulkCreate(newChambreLinks, { transaction });
     }
 
-    // Commit de la transaction
+    // 4. Mettre à jour les activités
+    // Supprimer les anciennes activités
+    await ReservationActivite.destroy({
+      where: { reservation_id: reservationId },
+      transaction,
+    });
+
+    // Ajouter les nouvelles activités
+    if (data.activities && data.activities.length > 0) {
+      const reservationActivites = data.activities.map((act) => ({
+        reservation_id: reservationId,
+        type_activite_id: act.typeActiviteId,
+      }));
+      await ReservationActivite.bulkCreate(reservationActivites, {
+        transaction,
+      });
+    }
+
     await transaction.commit();
 
-    // Récupérer la réservation mise à jour avec les relations
-    const reservationComplete = await Reservation.findByPk(reservationId, {
+    // Récupérer la réservation mise à jour avec toutes les relations
+    const updatedReservation = await Reservation.findByPk(reservationId, {
       include: [
-        {
-          model: Client,
-          as: "client",
-        },
+        { model: Client, as: "client" },
         {
           model: Chambre,
-          as: "chambre",
+          as: "chambres", // CORRECTION : 'chambres' au lieu de 'chambre'
+          include: [
+            {
+              model: ChambreTarif,
+              as: "tarifs",
+              where: { actif: true },
+              required: false,
+            },
+          ],
         },
         {
           model: ReservationActivite,
@@ -867,7 +863,7 @@ exports.update = async (req, res) => {
 
     res.status(200).json({
       message: "Réservation modifiée avec succès",
-      reservation: reservationComplete,
+      reservation: updatedReservation,
     });
   } catch (error) {
     await transaction.rollback();
@@ -890,6 +886,7 @@ function mapStatutForDashboard(statut) {
 }
 
 // Get toutes les réservations avec activités
+// Get toutes les réservations avec activités
 exports.findAll = async (req, res) => {
   try {
     const reservations = await Reservation.findAll({
@@ -899,9 +896,11 @@ exports.findAll = async (req, res) => {
           attributes: ["id", "nom", "prenom", "mail", "telephone"],
         },
         {
+          // CORRECTION : Ajout de l'alias 'as: "chambres"'
           model: Chambre,
+          as: "chambres",
           attributes: ["id", "number", "type"],
-          required: false,
+          required: false, // `required: false` est crucial pour inclure les réservations qui n'ont pas de chambre (ex: réservation d'activités seules)
           include: [
             {
               model: ChambreTarif,
@@ -940,21 +939,23 @@ exports.findAll = async (req, res) => {
       const checkIn = new Date(r.date_debut);
       const checkOut = new Date(r.date_fin);
       const dayInMs = 1000 * 60 * 60 * 24;
-
-      // Calcul du nombre de jours, minimum 1 jour
       const durationDays = Math.max(
         1,
         Math.ceil((checkOut - checkIn) / dayInMs)
       );
 
-      // Gestion des réservations avec ou sans chambre
-      const hasRoom = r.chambre_id && r.chambre;
-      const roomPrice = hasRoom
-        ? parseFloat(r.chambre?.tarifs?.[0]?.prix || 0)
-        : 0;
-      const roomTotal = hasRoom ? durationDays * roomPrice : 0;
+      // ADAPTATION : Gérer un tableau de chambres
+      const hasRooms = r.chambres && r.chambres.length > 0;
 
-      // Calcul du prix total des activités
+      // Calculer le prix total pour toutes les chambres réservées
+      const roomTotal = hasRooms
+        ? r.chambres.reduce((total, chambre) => {
+            const roomPrice = parseFloat(chambre.tarifs?.[0]?.prix || 0);
+            return total + durationDays * roomPrice;
+          }, 0)
+        : 0;
+
+      // Calcul du prix total des activités (inchangé)
       const activitiesTotal =
         r.activites?.reduce((sum, resAct) => {
           return sum + parseFloat(resAct.typeActivite?.prix || 0);
@@ -962,7 +963,7 @@ exports.findAll = async (req, res) => {
 
       const totalAmount = roomTotal + activitiesTotal;
 
-      // Formatage des activités
+      // Formatage des activités (inchangé)
       const activities =
         r.activites?.map((resAct) => ({
           id: resAct.id.toString(),
@@ -975,17 +976,27 @@ exports.findAll = async (req, res) => {
           updatedAt: resAct.updatedAt?.toISOString?.() || null,
         })) || [];
 
-      // Déterminer le type de réservation
-      const reservationType = hasRoom
+      // Déterminer le type de réservation (inchangé)
+      const reservationType = hasRooms
         ? activities.length > 0
           ? "chambre_et_activites"
           : "chambre_seule"
         : "activites_seules";
 
+      // ADAPTATION : Créer un tableau d'objets pour les chambres
+      const rooms = hasRooms
+        ? r.chambres.map((chambre) => ({
+            id: chambre.id,
+            number: chambre.number,
+            type: chambre.type,
+            price: parseFloat(chambre.tarifs?.[0]?.prix || 0),
+          }))
+        : [];
+
       // Objet de base pour toutes les réservations
       const baseReservation = {
         id: r.id.toString(),
-        confirmationNumber: `${hasRoom ? "RES" : "ACT"}-${r.id
+        confirmationNumber: `${hasRooms ? "RES" : "ACT"}-${r.id
           .toString()
           .padStart(6, "0")}`,
         clientId: r.client_id.toString(),
@@ -1000,35 +1011,17 @@ exports.findAll = async (req, res) => {
         totalAmount,
         status: mapStatut(r.statut),
         activities,
-        reservationType, // Nouveau champ pour identifier le type
-        source: r.source || "standard", // Source de la réservation
+        reservationType,
+        source: r.source || "standard",
         createdAt: r.createdAt?.toISOString?.() || null,
         updatedAt: r.updatedAt?.toISOString?.() || null,
       };
 
-      // Ajouter les informations de chambre si présentes
-      if (hasRoom) {
-        return {
-          ...baseReservation,
-          chambreId: parseInt(r.chambre_id.toString()),
-          roomType: r.chambre.type,
-          roomNumber: r.chambre.number,
-          roomPrice: roomPrice,
-          roomTotal: roomTotal,
-        };
-      } else {
-        // Pour les réservations d'activités seules
-        return {
-          ...baseReservation,
-          chambreId: null,
-          roomType: null,
-          roomNumber: null,
-          roomPrice: null,
-          roomTotal: 0,
-          // Champs spécifiques aux activités seules
-          dateActivite: r.date_debut, // Date de l'activité
-        };
-      }
+      // Retourner l'objet de réservation avec le tableau de chambres
+      return {
+        ...baseReservation,
+        rooms, // NOUVEAU CHAMP : un tableau d'objets chambre
+      };
     });
 
     res.status(200).json(formatted);
@@ -1489,59 +1482,161 @@ exports.confirm = async (req, res) => {
 };
 
 exports.checkOut = async (req, res) => {
-  const { id } = req.params;
+  const transaction = await sequelize.transaction();
 
   try {
-    const reservation = await Reservation.findByPk(id);
-    const chambreId = reservation.chambre_id;
+    const { id } = req.params;
+
+    // 1. Trouver la réservation avec ses chambres associées
+    const reservation = await Reservation.findByPk(id, {
+      include: [
+        {
+          model: Chambre,
+          as: "chambres",
+          attributes: ["id"],
+        },
+      ],
+      transaction,
+    });
 
     if (!reservation) {
+      await transaction.rollback();
       return res
         .status(404)
         .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
-    // await Reservation.update(
-    //   { statut: "en_attente" },
-    //   { where: { id } }
-    // );
 
-    await Chambre.update({ statut: "available" }, { where: { id: chambreId } });
+    // if (reservation.statut !== "arrivee") {
+    //   await transaction.rollback();
+    //   return res
+    //     .status(400)
+    //     .json({
+    //       message:
+    //         "Seule une réservation marquée comme 'arrivée' peut être clôturée.",
+    //     });
+    // }
 
-    res.status(200).json({ message: "Réservation annulée avec succès" });
+    // 2. Extraire les IDs des chambres associées
+    const chambreIds = reservation.chambres.map((chambre) => chambre.id);
+
+    if (chambreIds.length === 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Aucune chambre n'est associée à cette réservation.",
+      });
+    }
+
+    // 3. Mettre à jour le statut de la réservation à "parti"
+    // await reservation.update({ statut: "parti" }, { transaction });
+
+    // 4. Mettre à jour le statut de toutes les chambres associées à "available"
+    // Vous pourriez aussi utiliser "cleaning" si vous avez cette étape dans votre processus
+    await Chambre.update(
+      { statut: "available" },
+      {
+        where: {
+          id: {
+            [Op.in]: chambreIds,
+          },
+        },
+        transaction,
+      }
+    );
+
+    // 5. Valider la transaction
+    await transaction.commit();
+
+    res.status(200).json({ message: "Départ du client confirmé avec succès" });
   } catch (error) {
+    await transaction.rollback();
+    console.error("Erreur lors du check-out:", error);
     res.status(500).json({
       message:
         error.message ||
-        `Une erreur est survenue lors de l'annulation de la réservation avec ID=${id}`,
+        `Une erreur est survenue lors du départ de la réservation avec ID=${id}`,
     });
   }
 };
 
 exports.checkin = async (req, res) => {
-  const { id } = req.params;
+  const transaction = await sequelize.transaction();
 
   try {
-    const reservation = await Reservation.findByPk(id);
-    const chambreId = reservation.chambre_id;
+    const { id } = req.params;
+
+    // 1. Trouver la réservation avec ses chambres associées
+    const reservation = await Reservation.findByPk(id, {
+      include: [
+        {
+          model: Chambre,
+          as: "chambres", // Utiliser l'alias de la relation plusieurs-à-plusieurs
+          attributes: ["id"], // On a seulement besoin des IDs des chambres
+        },
+      ],
+      transaction,
+    });
 
     if (!reservation) {
+      await transaction.rollback();
       return res
         .status(404)
         .json({ message: `Réservation avec ID=${id} non trouvée` });
     }
-    // await Reservation.update(
-    //   { statut: "en_attente" },
-    //   { where: { id } }
-    // );
 
-    await Chambre.update({ statut: "occupied" }, { where: { id: chambreId } });
+    // if (reservation.statut === "arrivee") {
+    //   await transaction.rollback();
+    //   return res
+    //     .status(400)
+    //     .json({ message: "Cette réservation est déjà marquée comme arrivée." });
+    // }
 
-    res.status(200).json({ message: "Réservation annulée avec succès" });
+    if (reservation.statut !== "confirme") {
+      await transaction.rollback();
+      return res.status(400).json({
+        message:
+          "Seules les réservations confirmées peuvent être marquées comme arrivées.",
+      });
+    }
+
+    // 2. Extraire les IDs des chambres associées
+    const chambreIds = reservation.chambres.map((chambre) => chambre.id);
+
+    if (chambreIds.length === 0) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Aucune chambre n'est associée à cette réservation.",
+      });
+    }
+
+    // 3. Mettre à jour le statut de la réservation à "arrivee"
+    // await reservation.update({ statut: "arrivee" }, { transaction });
+
+    // 4. Mettre à jour le statut de toutes les chambres associées à "occupied"
+    await Chambre.update(
+      { statut: "occupied" },
+      {
+        where: {
+          id: {
+            [Op.in]: chambreIds, // Mettre à jour toutes les chambres dont l'ID est dans ce tableau
+          },
+        },
+        transaction,
+      }
+    );
+
+    // 5. Valider la transaction
+    await transaction.commit();
+
+    res
+      .status(200)
+      .json({ message: "Arrivée du client confirmée avec succès" });
   } catch (error) {
+    await transaction.rollback();
+    console.error("Erreur lors du check-in:", error);
     res.status(500).json({
       message:
         error.message ||
-        `Une erreur est survenue lors de l'annulation de la réservation avec ID=${id}`,
+        `Une erreur est survenue lors de l'arrivée de la réservation avec ID=${id}`,
     });
   }
 };

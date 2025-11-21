@@ -20,6 +20,10 @@ db.sequelize = sequelize;
 // Import models
 db.utilisateurs = require("./utilisateur.model.js")(sequelize, Sequelize);
 db.chambres = require("./chambre.model.js")(sequelize, Sequelize);
+db.reservation_chambres = require("./reservationChambre.model.js")(
+  sequelize,
+  Sequelize
+);
 db.clients = require("./client.model.js")(sequelize, Sequelize);
 db.reservations = require("./reservation.model.js")(sequelize, Sequelize);
 db.prestations = require("./prestation.model.js")(sequelize, Sequelize);
@@ -160,21 +164,37 @@ db.transaction.belongsTo(db.factures, {
 });
 
 // Chambres - Reservations
-db.chambres.hasMany(db.reservations, {
-  foreignKey: {
-    name: "chambre_id",
-    allowNull: true,
-  },
-  onDelete: "RESTRICT",
-  onUpdate: "CASCADE",
+// db.chambres.hasMany(db.reservations, {
+//   foreignKey: {
+//     name: "chambre_id",
+//     allowNull: true,
+//   },
+//   onDelete: "RESTRICT",
+//   onUpdate: "CASCADE",
+// });
+// db.reservations.belongsTo(db.chambres, {
+//   foreignKey: {
+//     name: "chambre_id",
+//     allowNull: true,
+//   },
+//   onDelete: "SET NULL",
+//   onUpdate: "CASCADE",
+// });
+
+// Une réservation peut avoir plusieurs chambres
+db.reservations.belongsToMany(db.chambres, {
+  through: db.reservation_chambres,
+  foreignKey: "reservation_id",
+  otherKey: "chambre_id",
+  as: "chambres",
 });
-db.reservations.belongsTo(db.chambres, {
-  foreignKey: {
-    name: "chambre_id",
-    allowNull: true,
-  },
-  onDelete: "SET NULL",
-  onUpdate: "CASCADE",
+
+// Une chambre peut être dans plusieurs réservations
+db.chambres.belongsToMany(db.reservations, {
+  through: db.reservation_chambres,
+  foreignKey: "chambre_id",
+  otherKey: "reservation_id",
+  as: "reservations",
 });
 
 // Chambres - Buanderie

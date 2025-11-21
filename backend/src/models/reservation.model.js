@@ -15,14 +15,14 @@ module.exports = (sequelize, Sequelize) => {
           key: "id",
         },
       },
-      chambre_id: {
-        type: Sequelize.INTEGER,
-        allowNull: true,
-        references: {
-          model: "chambres",
-          key: "id",
-        },
-      },
+      // chambre_id: {
+      //   type: Sequelize.INTEGER,
+      //   allowNull: true,
+      //   references: {
+      //     model: "chambres",
+      //     key: "id",
+      //   },
+      // },
       date_debut: {
         type: Sequelize.DATEONLY,
         allowNull: false,
