@@ -28,7 +28,7 @@ module.exports = (sequelize, Sequelize) => {
         allowNull: false,
       },
       type_boisson: {
-        type: Sequelize.ENUM("Alcoolisé", "Non-alcoolisé"),
+        type: Sequelize.ENUM("Alcoolise", "Non-alcoolise"),
         allowNull: false,
       },
       degre_alcool: {
