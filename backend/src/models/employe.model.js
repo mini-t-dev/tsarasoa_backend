@@ -32,9 +32,22 @@ module.exports = (sequelize, Sequelize) => {
         isEmail: true
       }
     },
+    heure_arrivee_normale: {
+      type: Sequelize.TIME,
+      allowNull: true,
+      defaultValue: '08:00:00',
+      comment: 'Heure d\'arrivée normale de l\'employé'
+    },
+    heure_depart_normale: {
+      type: Sequelize.TIME,
+      allowNull: true,
+      defaultValue: '17:00:00',
+      comment: 'Heure de départ normale de l\'employé'
+    },
     horaires: {
       type: Sequelize.STRING,
-      allowNull: true
+      allowNull: true,
+      comment: 'Description des horaires (ex: Lundi-Vendredi, 8h-17h)'
     },
     poste: {
       type: Sequelize.STRING,
@@ -57,7 +70,7 @@ module.exports = (sequelize, Sequelize) => {
     underscored: true
   });
 
-  // Méthode de recherche statique inchangée
+  // Méthode de recherche statique
   Employe.search = async function(searchTerm) {
     const { Op } = Sequelize;
     return this.findAll({
