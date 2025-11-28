@@ -32,7 +32,9 @@ const corsOption = {
             "https://tsarasoa-lodge.vercel.app",
             "https://tsarasoa.vercel.app", 
             "https://tsarasoa.com",
+            "https://admin.tsarasoa.com",
             "https://www.tsarasoa.com",
+            "https://www.admin.tsarasoa.com",
             "capacitor://localhost",
             "https://localhost",
             "http://localhost"
