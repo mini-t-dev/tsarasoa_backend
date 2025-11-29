@@ -1033,7 +1033,6 @@ exports.findAll = async (req, res) => {
     });
   }
 };
-
 exports.getDashboardOverview = async (req, res) => {
   try {
     const today = moment().format("YYYY-MM-DD");
@@ -1111,7 +1110,6 @@ async function getTodayStats(today, yesterday) {
     });
 
     // Supposons 100 chambres au total (à ajuster selon votre configuration)
-
     const totalRooms = await Chambre.count();
     const occupancyRate = Math.round((occupiedRoomsToday / totalRooms) * 100);
     const occupancyRateYesterday = Math.round(
@@ -1120,6 +1118,7 @@ async function getTodayStats(today, yesterday) {
     const occupancyChange = occupancyRate - occupancyRateYesterday;
 
     // Calcul du revenu du jour (tarif actif)
+    // CORRECTION: Ajout de l'alias "chambre" pour l'association
     const todayRevenueRow = await Reservation.findAll({
       where: {
         date_debut: today,
@@ -1127,11 +1126,12 @@ async function getTodayStats(today, yesterday) {
       include: [
         {
           model: Chambre,
+          as: "chambres", // Ajout de l'alias
           attributes: [],
           include: [
             {
               model: ChambreTarif,
-              as: "tarifs",
+              as: "tarifs", // Ajout de l'alias
               where: { actif: true },
               required: true,
               attributes: [],
@@ -1139,7 +1139,7 @@ async function getTodayStats(today, yesterday) {
           ],
         },
       ],
-      attributes: [[fn("SUM", col("chambre->tarifs.prix")), "revenue"]],
+      attributes: [[fn("SUM", col("chambres->tarifs.prix")), "revenue"]],
       raw: true,
     });
     const todayRevenue = todayRevenueRow?.[0]?.revenue || 0;
@@ -1162,6 +1162,7 @@ async function getTodayStats(today, yesterday) {
 // Fonction pour obtenir les arrivées prochaines
 async function getUpcomingArrivals(today) {
   try {
+    // CORRECTION: Ajout des alias "chambre" et "client" pour les associations
     const arrivals = await Reservation.findAll({
       where: {
         date_debut: today,
@@ -1172,10 +1173,12 @@ async function getUpcomingArrivals(today) {
       include: [
         {
           model: Client,
+          as: "client", // Ajout de l'alias
           attributes: ["id", "nom", "prenom"],
         },
         {
           model: Chambre,
+          as: "chambres", // Ajout de l'alias
           attributes: ["id", "number", "type"],
         },
       ],
@@ -1268,7 +1271,6 @@ async function getRecentAlerts() {
     );
   }
 }
-
 // Convertit les statuts internes vers les statuts de l'interface
 function mapStatut(statut) {
   switch (statut) {
@@ -2138,11 +2140,13 @@ exports.getAllStatistics = async (req, res) => {
       exports.getTopPerformances({ query: { period } }, mockRes);
     });
 
-    const [kpiData, sourceData, topPerformances] = await Promise.all([
-      kpiPromise,
-      sourcesPromise,
-      performancesPromise,
-    ]);
+    const [kpiResponse, sourceResponse, performanceResponse] =
+      await Promise.all([kpiPromise, sourcesPromise, performancesPromise]);
+
+    // CORRECTION : Extraire les tableaux des objets de réponse
+    const kpiData = kpiResponse.data || [];
+    const sourceData = sourceResponse.data || [];
+    const topPerformances = performanceResponse.data || [];
 
     // Générer des insights automatiques
     const insights = [];

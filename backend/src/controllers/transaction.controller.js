@@ -496,50 +496,6 @@ function getComptePaiement(mode_paiement) {
   }
 }
 
-async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
-  const whereClause = {
-    statut: "confirme",
-  };
-
-  if (dateStart && dateEnd) {
-    whereClause.date_debut = { [Op.gte]: dateStart };
-    whereClause.date_fin = { [Op.lte]: dateEnd };
-  }
-
-  const result = await Reservation.findAll({
-    attributes: [
-      [col("chambre.type"), "type"],
-      [fn("COUNT", col("reservation.id")), "nuitees"],
-      [
-        fn(
-          "SUM",
-          literal("DATEDIFF(date_fin, date_debut) * `chambre->tarifs`.`prix`")
-        ),
-        "revenu_total",
-      ],
-    ],
-    include: [
-      {
-        model: Chambre,
-        attributes: [],
-        include: [
-          {
-            model: ChambreTarif,
-            as: "tarifs",
-            where: { actif: true },
-            required: true,
-            attributes: [],
-          },
-        ],
-      },
-    ],
-    where: whereClause,
-    group: ["chambre.type"],
-  });
-
-  return result.map((item) => item.get({ plain: true }));
-}
-
 exports.getAlertsAndPerformance = async (dateStart, dateEnd) => {
   const objectifs = {
     tauxOccupation: 70, // en %
@@ -708,6 +664,48 @@ exports.getDashboardStatsFromCaisse = async (req, res) => {
   }
 };
 
+async function getStatsParTypeChambre(dateStart = null, dateEnd = null) {
+  const whereClause = {};
+
+  if (dateStart && dateEnd) {
+    whereClause.date_debut = { [Op.gte]: dateStart };
+    whereClause.date_fin = { [Op.lte]: dateEnd };
+  }
+
+  const result = await Reservation.findAll({
+    attributes: [
+      [col("chambres.number"), "number"], // CORRECTION: Utiliser l'alias "chambres"
+      [fn("COUNT", col("reservation.id")), "nuitees"],
+      [
+        fn(
+          "SUM",
+          literal("DATEDIFF(date_fin, date_debut) * `chambres->tarifs`.`prix`") // CORRECTION: Utiliser l'alias "chambres"
+        ),
+        "revenu_total",
+      ],
+    ],
+    include: [
+      {
+        model: Chambre,
+        as: "chambres", // CORRECTION: Ajouter l'alias "chambres"
+        attributes: [],
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: true,
+            attributes: [],
+          },
+        ],
+      },
+    ],
+    group: ["chambres.number"], // CORRECTION: Utiliser l'alias "chambres"
+  });
+
+  return result.map((item) => item.get({ plain: true }));
+}
+
 async function getPerformanceParTypeChambre(dateStart, dateEnd) {
   // Nombre total de chambres par type
   const chambres = await Chambre.findAll({
@@ -732,12 +730,12 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
   // Nuitées & revenus par type de chambre
   const stats = await Reservation.findAll({
     attributes: [
-      [col("chambre.type"), "type"],
+      [col("chambres.type"), "type"], // CORRECTION: Utiliser l'alias "chambres"
       [fn("SUM", literal("DATEDIFF(date_fin, date_debut)")), "nuitees_vendues"],
       [
         fn(
           "SUM",
-          literal("DATEDIFF(date_fin, date_debut) * `chambre->tarifs`.`prix`")
+          literal("DATEDIFF(date_fin, date_debut) * `chambres->tarifs`.`prix`") // CORRECTION: Utiliser l'alias "chambres"
         ),
         "revenu_total",
       ],
@@ -745,6 +743,7 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
     include: [
       {
         model: Chambre,
+        as: "chambres", // CORRECTION: Ajouter l'alias "chambres"
         attributes: [],
         include: [
           {
@@ -762,7 +761,7 @@ async function getPerformanceParTypeChambre(dateStart, dateEnd) {
       date_debut: { [Op.gte]: dateStart },
       date_fin: { [Op.lte]: dateEnd },
     },
-    group: ["chambre.type"],
+    group: ["chambres.type"], // CORRECTION: Utiliser l'alias "chambres"
     raw: true,
   });
 
