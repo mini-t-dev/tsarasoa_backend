@@ -1119,6 +1119,7 @@ async function getTodayStats(today, yesterday) {
 
     // Calcul du revenu du jour (tarif actif)
     // CORRECTION: Ajout de l'alias "chambre" pour l'association
+    // Dans getTodayStats, ligne avec le calcul du revenu
     const todayRevenueRow = await Reservation.findAll({
       where: {
         date_debut: today,
@@ -1126,12 +1127,12 @@ async function getTodayStats(today, yesterday) {
       include: [
         {
           model: Chambre,
-          as: "chambres", // Ajout de l'alias
+          as: "chambres", // Au pluriel !
           attributes: [],
           include: [
             {
               model: ChambreTarif,
-              as: "tarifs", // Ajout de l'alias
+              as: "tarifs",
               where: { actif: true },
               required: true,
               attributes: [],
@@ -1162,7 +1163,7 @@ async function getTodayStats(today, yesterday) {
 // Fonction pour obtenir les arrivées prochaines
 async function getUpcomingArrivals(today) {
   try {
-    // CORRECTION: Ajout des alias "chambre" et "client" pour les associations
+    // CORRECTION: Utiliser l'alias "chambres" au pluriel
     const arrivals = await Reservation.findAll({
       where: {
         date_debut: today,
@@ -1173,12 +1174,12 @@ async function getUpcomingArrivals(today) {
       include: [
         {
           model: Client,
-          as: "client", // Ajout de l'alias
+          as: "client",
           attributes: ["id", "nom", "prenom"],
         },
         {
           model: Chambre,
-          as: "chambres", // Ajout de l'alias
+          as: "chambres", // Au pluriel !
           attributes: ["id", "number", "type"],
         },
       ],
@@ -1186,15 +1187,24 @@ async function getUpcomingArrivals(today) {
       limit: 10,
     });
 
-    return arrivals.map((arrival) => ({
-      id: arrival.id.toString(),
-      clientName: `${arrival.client.nom} ${arrival.client.prenom}`,
-      roomType: arrival.chambre.type,
-      roomNumber: arrival.chambre.number,
-      checkIn: "14:00", // Heure par défaut (à ajuster selon vos besoins)
-      guests: 1, // Valeur par défaut si pas de champ disponible
-      status: mapStatutForDashboard(arrival.statut),
-    }));
+    return arrivals.map((arrival) => {
+      // CORRECTION: Gérer le tableau de chambres
+      const roomsInfo = arrival.chambres && arrival.chambres.length > 0
+        ? arrival.chambres
+            .map((r) => `${r.type} (Ch. ${r.number})`)
+            .join(", ")
+        : "Pas de chambre";
+
+      return {
+        id: arrival.id.toString(),
+        clientName: `${arrival.client.nom} ${arrival.client.prenom}`,
+        roomType: roomsInfo, // Afficher toutes les chambres
+        roomNumber: arrival.chambres?.[0]?.number || "N/A", // Première chambre ou N/A
+        checkIn: arrival.heure_arrivee || "14:00",
+        guests: arrival.number_of_guests || 1,
+        status: mapStatutForDashboard(arrival.statut),
+      };
+    });
   } catch (error) {
     console.log("l'erreur survenue", error);
     throw new Error(
