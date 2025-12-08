@@ -518,4 +518,24 @@ db.BarStock.hasMany(db.bar_supply_request, {
   as: "bar_supply_requests",
 });
 
+// Associations
+db.reservations.hasMany(db.reservation_chambres, {
+  foreignKey: "reservation_id",
+  as: "rooms",
+  onDelete: "CASCADE"
+});
+
+db.reservation_chambres.belongsTo(db.reservations, {
+  foreignKey: "reservation_id",
+});
+
+db.reservation_chambres.belongsTo(db.chambres, {
+  foreignKey: "chambre_id",
+  as: "chambre"
+});
+
+db.chambres.hasMany(db.reservation_chambres, {
+  foreignKey: "chambre_id"
+});
+
 module.exports = db;
