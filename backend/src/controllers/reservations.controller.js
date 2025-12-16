@@ -1118,32 +1118,20 @@ async function getTodayStats(today, yesterday) {
     const occupancyChange = occupancyRate - occupancyRateYesterday;
 
     // Calcul du revenu du jour (tarif actif)
-    // CORRECTION: Ajout de l'alias "chambre" pour l'association
-    // Dans getTodayStats, ligne avec le calcul du revenu
-    const todayRevenueRow = await Reservation.findAll({
-      where: {
-        date_debut: today,
-      },
-      include: [
-        {
-          model: Chambre,
-          as: "chambres", // Au pluriel !
-          attributes: [],
-          include: [
-            {
-              model: ChambreTarif,
-              as: "tarifs",
-              where: { actif: true },
-              required: true,
-              attributes: [],
-            },
-          ],
-        },
-      ],
-      attributes: [[fn("SUM", col("chambres->tarifs.prix")), "revenue"]],
-      raw: true,
-    });
-    const todayRevenue = todayRevenueRow?.[0]?.revenue || 0;
+    // Utiliser une requête SQL brute pour éviter l'erreur GROUP BY
+    const todayRevenueRow = await sequelize.query(
+      `SELECT COALESCE(SUM(ct.prix), 0) as revenue
+       FROM reservations r
+       LEFT JOIN reservation_chambres rc ON r.id = rc.reservation_id
+       LEFT JOIN chambre_tarifs ct ON rc.chambre_id = ct.chambre_id AND ct.actif = true
+       WHERE DATE(r.date_debut) = DATE(:today)
+       AND r.statut != 'annulée'`,
+      {
+        replacements: { today },
+        type: sequelize.QueryTypes.SELECT,
+      }
+    );
+    const todayRevenue = parseFloat(todayRevenueRow?.[0]?.revenue || 0);
 
     return {
       arrivals: arrivalsToday,

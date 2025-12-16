@@ -52,6 +52,7 @@ module.exports = (sequelize, Sequelize) => {
       prix_unitaire: {
         type: Sequelize.DECIMAL(10, 2),
         allowNull: false,
+        defaultValue: 0,
       },
       quantite: {
         type: Sequelize.INTEGER,
