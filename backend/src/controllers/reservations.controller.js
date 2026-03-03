@@ -18,6 +18,46 @@ require("dotenv").config();
 const Transaction = db.transaction;
 const moment = require("moment");
 
+/**
+ * Retourne le prix unitaire par nuit pour une chambre donnée.
+ * @param {string} roomNumber - Numéro/nom de la chambre
+ * @param {number} apiPrice   - Prix issu de ChambreTarif (fallback)
+ * @param {number} numberOfGuests - Nombre de personnes
+ */
+function getRoomPrice(roomNumber, apiPrice, numberOfGuests) {
+  const identifier = (roomNumber || "").toUpperCase();
+  const guestCount = numberOfGuests || 1;
+
+  if (["TITANIC", "IAVOLOHA", "TOKOTELO"].includes(identifier)) {
+    return guestCount >= 3 ? 260000 : 220000;
+  }
+
+  if (identifier === "LAVAKA") {
+    return guestCount >= 3 ? 180000 : 160000;
+  }
+
+  // CAZAVAL et autres → prix de l'API (tarif actif)
+  return parseFloat(apiPrice || 0);
+}
+
+/**
+ * Calcule la durée en nuits entre deux dates.
+ */
+function calculateNights(dateDebut, dateFin) {
+  const start = new Date(dateDebut);
+  const end = new Date(dateFin);
+  return Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
+}
+
+async function calculateActivitiesTotal(activities) {
+  let total = 0;
+  for (const act of activities) {
+    const typeActivite = await TypeActivite.findByPk(act.typeActiviteId);
+    if (typeActivite) total += parseFloat(typeActivite.prix || 0);
+  }
+  return total;
+}
+
 // Create une nouvelle réservation
 // Fonction pour générer un numéro de confirmation unique
 const generateConfirmationNumber = () => {
@@ -100,30 +140,76 @@ exports.create = async (req, res) => {
       "ÉTAPE 3.1: Réservation principale créée avec l'ID:",
       reservation.id
     );
+    console.log("ÉTAPE 4: Association des chambres avec prix_unitaire...");
 
-    // 6. Lier les chambres à la réservation
-    console.log(
-      "ÉTAPE 4: Association des chambres à la réservation. IDs des chambres:",
-      data.chambreIds
+    const nombreNuits = calculateNights(data.checkIn, data.checkOut);
+    const numberOfGuests = data.numberOfGuests || 1;
+
+    // Récupérer les chambres pour avoir leur numéro et le tarif API
+    const chambres = await Chambre.findAll({
+      where: { id: data.chambreIds },
+      include: [
+        {
+          model: ChambreTarif,
+          as: "tarifs",
+          where: { actif: true },
+          required: false,
+          attributes: ["prix"],
+        },
+      ],
+      transaction,
+    });
+
+    const chambreLinks = chambres.map((chambre) => {
+      const apiPrice = parseFloat(chambre.tarifs?.[0]?.prix || 0);
+      const prixUnitaire = getRoomPrice(chambre.number, apiPrice, numberOfGuests);
+
+      return {
+        reservation_id: reservation.id,
+        chambre_id: chambre.id,
+        nombre_nuits: nombreNuits,
+        prix_unitaire: prixUnitaire,
+        quantite: 1,
+      };
+    });
+
+    // Calculer le montant total (chambres + activités)
+    const roomsTotal = chambreLinks.reduce((sum, link, index) => {
+      const chambre = chambres[index];
+      const identifier = (chambre.number || "").toUpperCase();
+
+      if (identifier === "CAZAVAL") {
+        // Prix par personne → multiplier par le nombre de personnes
+        return sum + link.prix_unitaire * link.nombre_nuits * numberOfGuests;
+      }
+
+      // TITANIC, TOKOTELO, IAVOLOHA, LAVAKA → prix fixe déjà calculé
+      // (double ou triple selon numberOfGuests, déjà dans prix_unitaire)
+      return sum + link.prix_unitaire * link.nombre_nuits;
+    }, 0);
+
+    const activitiesTotal = data.activities
+      ? await calculateActivitiesTotal(data.activities)
+      : 0;
+
+    // Mettre à jour la réservation avec le montant total
+    await reservation.update(
+      { montant_total: roomsTotal + activitiesTotal },
+      { transaction }
     );
-    const chambreLinks = data.chambreIds.map((chambreId) => ({
-      reservation_id: reservation.id,
-      chambre_id: chambreId,
-    }));
-    await ReservationChambre.bulkCreate(chambreLinks, { transaction });
-    console.log("ÉTAPE 4.1: Associations chambres-réservation créées.");
 
-    // 7. Traiter les activités sélectionnées
+    await ReservationChambre.bulkCreate(chambreLinks, { transaction });
+    console.log("ÉTAPE 4.1: Associations chambres-réservation créées avec prix_unitaire.");
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // ÉTAPE 5 : Activités
     if (data.activities && data.activities.length > 0) {
-      console.log("ÉTAPE 5: Ajout des activités à la réservation...");
+      console.log("ÉTAPE 5: Ajout des activités...");
       const reservationActivites = [];
 
       for (const activityTypeKey of data.activities) {
-        // Vérifier que le type d'activité existe
         const typeActivite = await TypeActivite.findOne({
-          where: {
-            id: activityTypeKey.typeActiviteId,
-          },
+          where: { id: activityTypeKey.typeActiviteId },
           transaction,
         });
 
@@ -135,12 +221,9 @@ exports.create = async (req, res) => {
         }
       }
 
-      // Créer les associations réservation-activités
       if (reservationActivites.length > 0) {
-        await ReservationActivite.bulkCreate(reservationActivites, {
-          transaction,
-        });
-        console.log("ÉTAPE 5.1: Associations activités-réservation créées.");
+        await ReservationActivite.bulkCreate(reservationActivites, { transaction });
+        console.log("ÉTAPE 5.1: Associations activités créées.");
       }
     }
 
@@ -716,11 +799,10 @@ exports.update = async (req, res) => {
     const reservationId = req.params.id;
     const data = req.body;
 
-    // Vérifier si la réservation existe
     const existingReservation = await Reservation.findByPk(reservationId, {
       include: [
         { model: Client, as: "client" },
-        { model: Chambre, as: "chambres" }, // Utiliser le bon alias ici aussi
+        { model: Chambre, as: "chambres" },
         {
           model: ReservationActivite,
           as: "activites",
@@ -735,7 +817,6 @@ exports.update = async (req, res) => {
       return res.status(404).json({ message: "Réservation non trouvée" });
     }
 
-    // Validation des données requises
     if (
       !data.clientName ||
       !data.checkIn ||
@@ -745,12 +826,10 @@ exports.update = async (req, res) => {
     ) {
       await transaction.rollback();
       return res.status(400).json({
-        message:
-          "Données requises manquantes ou invalides (clientName, checkIn, checkOut, chambreIds)",
+        message: "Données requises manquantes ou invalides",
       });
     }
 
-    // 1. Gérer le client (nouveau ou existant)
     let client;
     if (data.clientId) {
       client = await Client.findByPk(data.clientId, { transaction });
@@ -758,7 +837,6 @@ exports.update = async (req, res) => {
         await transaction.rollback();
         return res.status(404).json({ message: "Client non trouvé" });
       }
-      // Mettre à jour le client si nécessaire
       await client.update(
         {
           nom: data.clientName.split(" ")[0] || data.clientName,
@@ -769,7 +847,6 @@ exports.update = async (req, res) => {
         { transaction }
       );
     } else {
-      // Créer un nouveau client si aucun ID n'est fourni
       client = await Client.create(
         {
           nom: data.clientName.split(" ")[0] || data.clientName,
@@ -781,7 +858,6 @@ exports.update = async (req, res) => {
       );
     }
 
-    // 2. Mettre à jour la réservation principale (sans les chambres)
     await existingReservation.update(
       {
         client_id: client.id,
@@ -790,55 +866,88 @@ exports.update = async (req, res) => {
         heure_arrivee: data.checkInTime || "14:00:00",
         heure_depart: data.checkOutTime || "12:00:00",
         number_of_guests: data.numberOfGuests || 1,
-        // statut: data.status || existingReservation.statut,
       },
       { transaction }
     );
 
-    // 3. Mettre à jour les associations de chambres
-    // Supprimer les anciennes associations
+    // ─── Supprimer les anciennes associations et recréer avec prix_unitaire ──
     await ReservationChambre.destroy({
       where: { reservation_id: reservationId },
       transaction,
     });
 
-    // Créer les nouvelles associations
     const newChambreIds = data.chambreIds || [];
     if (newChambreIds.length > 0) {
-      const newChambreLinks = newChambreIds.map((chambreId) => ({
-        reservation_id: reservationId,
-        chambre_id: chambreId,
-      }));
+      const nombreNuits = calculateNights(data.checkIn, data.checkOut);
+      const numberOfGuests = data.numberOfGuests || 1;
+
+      const chambres = await Chambre.findAll({
+        where: { id: newChambreIds },
+        include: [
+          {
+            model: ChambreTarif,
+            as: "tarifs",
+            where: { actif: true },
+            required: false,
+            attributes: ["prix"],
+          },
+        ],
+        transaction,
+      });
+
+      const newChambreLinks = chambres.map((chambre) => {
+        const apiPrice = parseFloat(chambre.tarifs?.[0]?.prix || 0);
+        const prixUnitaire = getRoomPrice(chambre.number, apiPrice, numberOfGuests);
+
+        return {
+          reservation_id: reservationId,
+          chambre_id: chambre.id,
+          nombre_nuits: nombreNuits,
+          prix_unitaire: prixUnitaire,
+          quantite: 1,
+        };
+      });
+
+      // Calculer le montant total (chambres + activités)
+      const roomsTotal = newChambreLinks.reduce((sum, link) => {
+        return sum + link.prix_unitaire * link.nombre_nuits;
+      }, 0);
+
+      const activitiesTotal = data.activities
+        ? await calculateActivitiesTotal(data.activities)
+        : 0;
+
+      // Mettre à jour la réservation avec le montant total
+      await existingReservation.update(
+        { montant_total: roomsTotal + activitiesTotal },
+        { transaction }
+      );
+
       await ReservationChambre.bulkCreate(newChambreLinks, { transaction });
     }
+    // ─────────────────────────────────────────────────────────────────────────
 
-    // 4. Mettre à jour les activités
-    // Supprimer les anciennes activités
     await ReservationActivite.destroy({
       where: { reservation_id: reservationId },
       transaction,
     });
 
-    // Ajouter les nouvelles activités
     if (data.activities && data.activities.length > 0) {
       const reservationActivites = data.activities.map((act) => ({
         reservation_id: reservationId,
         type_activite_id: act.typeActiviteId,
       }));
-      await ReservationActivite.bulkCreate(reservationActivites, {
-        transaction,
-      });
+      await ReservationActivite.bulkCreate(reservationActivites, { transaction });
     }
 
     await transaction.commit();
 
-    // Récupérer la réservation mise à jour avec toutes les relations
     const updatedReservation = await Reservation.findByPk(reservationId, {
       include: [
         { model: Client, as: "client" },
         {
           model: Chambre,
-          as: "chambres", // CORRECTION : 'chambres' au lieu de 'chambre'
+          as: "chambres",
           include: [
             {
               model: ChambreTarif,
@@ -851,12 +960,7 @@ exports.update = async (req, res) => {
         {
           model: ReservationActivite,
           as: "activites",
-          include: [
-            {
-              model: TypeActivite,
-              as: "typeActivite",
-            },
-          ],
+          include: [{ model: TypeActivite, as: "typeActivite" }],
         },
       ],
     });
@@ -869,8 +973,7 @@ exports.update = async (req, res) => {
     await transaction.rollback();
     console.error("Erreur lors de la modification de la réservation:", error);
     res.status(500).json({
-      message:
-        error.message || "Erreur lors de la modification de la réservation",
+      message: error.message || "Erreur lors de la modification de la réservation",
     });
   }
 };
@@ -896,11 +999,10 @@ exports.findAll = async (req, res) => {
           attributes: ["id", "nom", "prenom", "mail", "telephone"],
         },
         {
-          // CORRECTION : Ajout de l'alias 'as: "chambres"'
           model: Chambre,
           as: "chambres",
           attributes: ["id", "number", "type"],
-          required: false, // `required: false` est crucial pour inclure les réservations qui n'ont pas de chambre (ex: réservation d'activités seules)
+          required: false,
           include: [
             {
               model: ChambreTarif,
@@ -939,23 +1041,25 @@ exports.findAll = async (req, res) => {
       const checkIn = new Date(r.date_debut);
       const checkOut = new Date(r.date_fin);
       const dayInMs = 1000 * 60 * 60 * 24;
-      const durationDays = Math.max(
-        1,
-        Math.ceil((checkOut - checkIn) / dayInMs)
-      );
+      const durationDays = Math.max(1, Math.ceil((checkOut - checkIn) / dayInMs));
 
-      // ADAPTATION : Gérer un tableau de chambres
       const hasRooms = r.chambres && r.chambres.length > 0;
 
-      // Calculer le prix total pour toutes les chambres réservées
+      // ─── Utilisation de getRoomPrice pour le calcul côté findAll ──────────
       const roomTotal = hasRooms
         ? r.chambres.reduce((total, chambre) => {
-            const roomPrice = parseFloat(chambre.tarifs?.[0]?.prix || 0);
-            return total + durationDays * roomPrice;
+            const apiPrice = parseFloat(chambre.tarifs?.[0]?.prix || 0);
+            const unitPrice = getRoomPrice(chambre.number, apiPrice, r.number_of_guests || 1);
+            const identifier = (chambre.number || "").toUpperCase();
+
+            if (identifier === "CAZAVAL") {
+              return total + unitPrice * (r.number_of_guests || 1) * durationDays;
+            }
+            return total + unitPrice * durationDays;
           }, 0)
         : 0;
+      // ─────────────────────────────────────────────────────────────────────
 
-      // Calcul du prix total des activités (inchangé)
       const activitiesTotal =
         r.activites?.reduce((sum, resAct) => {
           return sum + parseFloat(resAct.typeActivite?.prix || 0);
@@ -963,7 +1067,6 @@ exports.findAll = async (req, res) => {
 
       const totalAmount = roomTotal + activitiesTotal;
 
-      // Formatage des activités (inchangé)
       const activities =
         r.activites?.map((resAct) => ({
           id: resAct.id.toString(),
@@ -976,14 +1079,10 @@ exports.findAll = async (req, res) => {
           updatedAt: resAct.updatedAt?.toISOString?.() || null,
         })) || [];
 
-      // Déterminer le type de réservation (inchangé)
       const reservationType = hasRooms
-        ? activities.length > 0
-          ? "chambre_et_activites"
-          : "chambre_seule"
+        ? activities.length > 0 ? "chambre_et_activites" : "chambre_seule"
         : "activites_seules";
 
-      // ADAPTATION : Créer un tableau d'objets pour les chambres
       const rooms = hasRooms
         ? r.chambres.map((chambre) => ({
             id: chambre.id,
@@ -993,12 +1092,9 @@ exports.findAll = async (req, res) => {
           }))
         : [];
 
-      // Objet de base pour toutes les réservations
       const baseReservation = {
         id: r.id.toString(),
-        confirmationNumber: `${hasRooms ? "RES" : "ACT"}-${r.id
-          .toString()
-          .padStart(6, "0")}`,
+        confirmationNumber: `${hasRooms ? "RES" : "ACT"}-${r.id.toString().padStart(6, "0")}`,
         clientId: r.client_id.toString(),
         clientName: `${r.client.nom} ${r.client.prenom}`,
         clientEmail: r.client.mail,
@@ -1017,22 +1113,18 @@ exports.findAll = async (req, res) => {
         updatedAt: r.updatedAt?.toISOString?.() || null,
       };
 
-      // Retourner l'objet de réservation avec le tableau de chambres
-      return {
-        ...baseReservation,
-        rooms, // NOUVEAU CHAMP : un tableau d'objets chambre
-      };
+      return { ...baseReservation, rooms };
     });
 
     res.status(200).json(formatted);
   } catch (error) {
     console.log("erreur de récupération des réservations", error);
     res.status(500).json({
-      message:
-        error.message || "Erreur lors de la récupération des réservations",
+      message: error.message || "Erreur lors de la récupération des réservations",
     });
   }
 };
+
 exports.getDashboardOverview = async (req, res) => {
   try {
     const today = moment().format("YYYY-MM-DD");
@@ -1730,12 +1822,12 @@ const getPeriodDates = (period) => {
 };
 
 // Fonction pour calculer le nombre de nuits
-const calculateNights = (dateDebut, dateFin) => {
-  const start = new Date(dateDebut);
-  const end = new Date(dateFin);
-  const diffTime = Math.abs(end - start);
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-};
+// const calculateNights = (dateDebut, dateFin) => {
+//   const start = new Date(dateDebut);
+//   const end = new Date(dateFin);
+//   const diffTime = Math.abs(end - start);
+//   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+// };
 
 // Obtenir les KPI principaux
 exports.getKPIs = async (req, res) => {

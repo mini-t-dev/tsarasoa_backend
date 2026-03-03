@@ -52,6 +52,11 @@ module.exports = (sequelize, Sequelize) => {
       source: {
         type: Sequelize.STRING(100),
       },
+      montant_total: {
+        type: Sequelize.DECIMAL(15, 2),
+        allowNull: true,
+        defaultValue: 0,
+      },
     },
     {
       timestamps: true,
