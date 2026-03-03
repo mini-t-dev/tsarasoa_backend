@@ -6,6 +6,7 @@ const ChambreTarif = db.ChambreTarif;
 const TypeActivite = db.TypeActivite;
 const ReservationActivite = db.ReservationActivite;
 const Activite = db.Activite;
+const Facture = db.factures;
 const { col } = db.Sequelize;
 
 // Créer un nouveau client
@@ -253,6 +254,37 @@ exports.delete = async (req, res) => {
   const { id } = req.params;
 
   try {
+    // Vérifier s'il y a des réservations actives pour ce client
+    const activeReservations = await Reservation.findAll({
+      where: {
+        client_id: id,
+        statut: ['en_attente', 'confirmee', 'en_cours'] // Réservations actives
+      }
+    });
+
+    if (activeReservations.length > 0) {
+      return res.status(400).json({
+        message: `Impossible de supprimer ce client. Il a ${activeReservations.length} réservation(s) active(s). Veuillez d'abord annuler les réservations avant de supprimer ce client.`,
+        activeReservations: activeReservations.length
+      });
+    }
+
+    // Vérifier s'il y a des factures impayées
+    const unpaidInvoices = await Facture.findAll({
+      where: {
+        client_id: id,
+        statut: 'en_attente'
+      }
+    }) || [];
+
+    if (unpaidInvoices.length > 0) {
+      return res.status(400).json({
+        message: `Attention : Ce client a ${unpaidInvoices.length} facture(s) en attente. Veuillez traiter ces factures avant de supprimer ce client.`,
+        unpaidInvoices: unpaidInvoices.length
+      });
+    }
+
+    // Supprimer le client
     const deleted = await Client.destroy({
       where: { id },
     });
@@ -263,7 +295,10 @@ exports.delete = async (req, res) => {
         .json({ message: `Client avec ID=${id} non trouvé` });
     }
 
-    res.status(200).json({ message: "Client supprimé avec succès" });
+    res.status(200).json({ 
+      message: "Client supprimé avec succès",
+      deletedClientId: id
+    });
   } catch (error) {
     res.status(500).json({
       message:
