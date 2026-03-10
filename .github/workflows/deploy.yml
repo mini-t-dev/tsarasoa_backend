@@ -122,7 +122,7 @@ jobs:
             JWT_SECRET=votre_super_secret_jwt_a_changer
             JWT_EXPIRATION=24h
             NODE_ENV=production
-            CORS_ORIGIN=https://tsarasoa-lodge.vercel.app,https://tsarasoa.vercel.app,https://tsarasoa.com,https://www.tsarasoa.com
+            CORS_ORIGIN=https://admin.tsarasoa.com,https://www.admin.tsarasoa.com,https://tsarasoa.com,https://www.tsarasoa.com
             MYSQL_ROOT_PASSWORD=VotreMotDePasseRootSecurise2024!
             MYSQL_PASSWORD=VotreMotDePasseSecurise2024!
             EOFENV
