@@ -10,29 +10,29 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - name: 🔔 Début du déploiement
+      - name: Début du déploiement
         run: |
-          echo "╔════════════════════════════════════════╗"
-          echo "║   🚀 Déploiement de Tsarasoa Backend  ║"
-          echo "╚════════════════════════════════════════╝"
-          echo "📦 Branch: ${{ github.ref_name }}"
-          echo "👤 Par: ${{ github.actor }}"
-          echo "💬 Commit: ${{ github.event.head_commit.message }}"
+          echo "╔═════════════════════════════════╗"
+          echo "║ Déploiement de Tsarasoa Backend ║"
+          echo "╚═════════════════════════════════╝"
+          echo "Branch: ${{ github.ref_name }}"
+          echo "Par: ${{ github.actor }}"
+          echo "Commit: ${{ github.event.head_commit.message }}"
 
-      - name: 📥 Checkout code
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: 🔍 Vérification de la structure
+      - name: Vérification de la structure
         run: |
-          echo "📂 Structure du repository:"
+          echo "Structure du repository:"
           ls -la
           echo ""
-          echo "📂 Contenu de backend/ (si existe):"
+          echo "Contenu de backend/ (si existe):"
           ls -la backend/ 2>/dev/null || echo "Pas de dossier backend/"
 
-      - name: 📤 Synchronisation des fichiers vers le VPS
+      - name: Synchronisation des fichiers vers le VPS
         run: |
-          echo "📤 Transfert des fichiers via rsync..."
+          echo "Transfert des fichiers via rsync..."
           
           # Créer le fichier de clé SSH temporaire
           mkdir -p ~/.ssh
@@ -44,14 +44,14 @@ jobs:
           sleep 2
           
           # Test de connexion SSH
-          echo "🔍 Test de connexion SSH..."
+          echo "Test de connexion SSH..."
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "echo '✅ Connexion SSH OK'"
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "echo 'Connexion SSH OK'"
           
           sleep 2
           
           # Créer les dossiers de destination
-          echo "📁 Création des dossiers..."
+          echo "Création des dossiers..."
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
             "mkdir -p /home/lucas/projets/tsarasoa/backend/mysql/{init,conf.d}"
@@ -60,15 +60,15 @@ jobs:
           
           # Déterminer si les fichiers sont à la racine ou dans backend/
           if [ -d "backend" ]; then
-            echo "📦 Fichiers détectés dans le dossier backend/"
+            echo "Fichiers détectés dans le dossier backend/"
             SOURCE_DIR="backend/"
           else
-            echo "📦 Fichiers détectés à la racine"
+            echo "Fichiers détectés à la racine"
             SOURCE_DIR="./"
           fi
           
           # Synchronisation rsync
-          echo "🚀 Synchronisation depuis $SOURCE_DIR..."
+          echo "Synchronisation depuis $SOURCE_DIR..."
           rsync -avz \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30" \
             --exclude 'node_modules' \
@@ -82,9 +82,9 @@ jobs:
             ${SOURCE_DIR} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/home/lucas/projets/tsarasoa/backend/
           
-          echo "✅ Fichiers synchronisés"
+          echo "Fichiers synchronisés"
 
-      - name: 🐳 Rebuild et redémarrage avec Docker Compose
+      - name: Rebuild et redémarrage avec Docker Compose
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -92,32 +92,32 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
           script: |
-            echo "🐳 Reconstruction et redémarrage avec Docker Compose..."
+            echo "Reconstruction et redémarrage avec Docker Compose..."
             cd /home/lucas/projets/tsarasoa/backend/
             
             # Vérifier la structure après rsync
-            echo "📁 Contenu du dossier:"
+            echo "Contenu du dossier:"
             ls -la
             
             # Vérifier que les fichiers existent
             if [ ! -f "Dockerfile" ]; then
-              echo "❌ Erreur: Dockerfile n'existe pas"
+              echo "Erreur: Dockerfile n'existe pas"
               exit 1
             fi
             
             if [ ! -f "docker-compose.yml" ]; then
-              echo "❌ Erreur: docker-compose.yml n'existe pas"
+              echo "Erreur: docker-compose.yml n'existe pas"
               exit 1
             fi
             
             if [ ! -f "package.json" ]; then
-              echo "❌ Erreur: package.json n'existe pas"
+              echo "Erreur: package.json n'existe pas"
               exit 1
             fi
             
             # Vérifier/créer le fichier .env
             if [ ! -f ".env" ]; then
-              echo "⚠️  Fichier .env manquant, création..."
+              echo "Fichier .env manquant, création..."
               cat > .env << 'EOFENV'
             JWT_SECRET=votre_super_secret_jwt_a_changer
             JWT_EXPIRATION=24h
@@ -130,7 +130,7 @@ jobs:
             
             # Vérifier que les fichiers MySQL existent
             if [ ! -f "mysql/init/01-init.sql" ]; then
-              echo "⚠️  Fichier mysql/init/01-init.sql manquant, création..."
+              echo "Fichier mysql/init/01-init.sql manquant, création..."
               mkdir -p mysql/init mysql/conf.d
               cat > mysql/init/01-init.sql << 'EOFMYSQL'
             CREATE DATABASE IF NOT EXISTS tsarasoa_lodge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -143,7 +143,7 @@ jobs:
             
             # Créer le fichier charset.cnf s'il n'existe pas
             if [ ! -f "mysql/conf.d/charset.cnf" ]; then
-              echo "⚠️  Fichier mysql/conf.d/charset.cnf manquant, création..."
+              echo "Fichier mysql/conf.d/charset.cnf manquant, création..."
               mkdir -p mysql/conf.d
               cat > mysql/conf.d/charset.cnf << 'EOFCHARSET'
             [client]
@@ -158,16 +158,16 @@ jobs:
             fi
             
             # Rebuild et restart avec docker-compose
-            echo "🔨 Reconstruction de l'image backend..."
+            echo "Reconstruction de l'image backend..."
             docker-compose build --no-cache backend
             
-            echo "🔄 Redémarrage des services..."
+            echo "Redémarrage des services..."
             docker-compose up -d
             
-            echo "⏳ Attente du démarrage (30s)..."
+            echo "Attente du démarrage (30s)..."
             sleep 30
 
-      - name: ✅ Vérification du déploiement
+      - name: Vérification du déploiement
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -175,53 +175,53 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
           script: |
-            echo "🔍 Vérification des conteneurs..."
+            echo "Vérification des conteneurs..."
             cd /home/lucas/projets/tsarasoa/backend/
             
             # Vérifier MySQL
             if docker ps | grep -q tsarasoa_mysql; then
-              echo "✅ MySQL est en cours d'exécution"
+              echo "MySQL est en cours d'exécution"
               
               # Vérifier que la base existe
-              echo "📊 Bases de données:"
+              echo "Bases de données:"
               docker exec tsarasoa_mysql mysql -uroot -pVotreMotDePasseRootSecurise2024! -e "SHOW DATABASES;" 2>/dev/null | grep -v "Warning" || true
             else
-              echo "❌ MySQL n'est pas en cours d'exécution"
+              echo "MySQL n'est pas en cours d'exécution"
             fi
             
             # Vérifier le backend
             if docker ps | grep -q tsarasoa_backend; then
               echo ""
-              echo "✅ Le backend est en cours d'exécution"
+              echo "Le backend est en cours d'exécution"
               echo ""
-              echo "📊 Statut des conteneurs:"
+              echo "Statut des conteneurs:"
               docker-compose ps
               echo ""
-              echo "📋 Derniers logs du backend:"
+              echo "Derniers logs du backend:"
               docker logs tsarasoa_backend --tail 30
               echo ""
-              echo "🌐 Backend accessible sur: https://api.tsarasoa.com"
+              echo "Backend accessible sur: https://api.tsarasoa.com"
             else
-              echo "❌ Le backend n'est pas en cours d'exécution"
-              echo "📋 Logs:"
+              echo "Le backend n'est pas en cours d'exécution"
+              echo "Logs:"
               docker logs tsarasoa_backend --tail 50 2>&1 || echo "Pas de logs disponibles"
               exit 1
             fi
 
-      - name: 🎉 Déploiement réussi
+      - name: Déploiement réussi
         if: success()
         run: |
-          echo "╔════════════════════════════════════════╗"
-          echo "║   ✅ Déploiement réussi !             ║"
-          echo "╚════════════════════════════════════════╝"
-          echo "🌐 Backend: https://api.tsarasoa.com"
-          echo "🐳 Conteneurs: tsarasoa_mysql + tsarasoa_backend"
-          echo "📦 Commit: ${{ github.sha }}"
+          echo "╔══════════════════════╗"
+          echo "║ Déploiement réussi ! ║"
+          echo "╚══════════════════════╝"
+          echo "Backend: https://api.tsarasoa.com"
+          echo "Conteneurs: tsarasoa_mysql + tsarasoa_backend"
+          echo "Commit: ${{ github.sha }}"
 
-      - name: ❌ Échec du déploiement
+      - name: Échec du déploiement
         if: failure()
         run: |
-          echo "╔════════════════════════════════════════╗"
-          echo "║   ❌ Le déploiement a échoué          ║"
-          echo "╚════════════════════════════════════════╝"
-          echo "📋 Vérifiez les logs ci-dessus"
+          echo "╔═════════════════════════╗"
+          echo "║ Le déploiement a échoué ║"
+          echo "╚═════════════════════════╝"
+          echo "Vérifiez les logs ci-dessus"

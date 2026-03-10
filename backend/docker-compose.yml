@@ -35,11 +35,11 @@ services:
     build: .
     container_name: tsarasoa_backend
     restart: unless-stopped
-    ports:
-      - "5000:5000"
+    # ports:
+    #   - "5000:5000"
     environment:
       NODE_ENV: production
-      CORS_ORIGIN: https://tsarasoa-lodge.vercel.app,https://tsarasoa.vercel.app,https://tsarasoa.com,https://www.tsarasoa.com,https://localhost
+      CORS_ORIGIN: https://tsarasoa.com,https://www.tsarasoa.com,https://admin.tsarasoa.com,https://www.admin.tsarasoa.com,https://localhost
       JWT_SECRET: ${JWT_SECRET:-your_jwt_secret_key_change_me}
       JWT_EXPIRATION: 24h
       DB_HOST: mysql
@@ -53,6 +53,7 @@ services:
       - ./uploads:/backend/uploads
     networks:
       - tsarasoa_backend_network
+      - web
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,7 +62,8 @@ services:
 networks:
   tsarasoa_backend_network:
     driver: bridge
-    internal: false
+  web:
+    external: true
 
 volumes:
   tsarasoa_db_data:
