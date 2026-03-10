@@ -20,7 +20,7 @@ cd $PROJECT_DIR || { echo -e "${RED} Dossier introuvable${NC}"; exit 1; }
 echo -e "${YELLOW} Étape 1: Vérification des conteneurs existants${NC}"
 if docker ps -a | grep -q "tsarasoa_mysql\|tsarasoa_backend"; then
     echo -e "${BLUE}Arrêt et suppression des anciens conteneurs...${NC}"
-    docker-compose down
+    docker compose down
     sleep 2
 fi
 
@@ -88,10 +88,10 @@ fi
 # 6. Reconstruire tout
 echo -e "${YELLOW} Étape 6: Reconstruction des conteneurs${NC}"
 echo -e "${BLUE}Reconstruction de l'image backend...${NC}"
-docker-compose build --no-cache
+docker compose build --no-cache
 
 echo -e "${BLUE}Démarrage des services...${NC}"
-docker-compose up -d
+docker compose up -d
 
 # 7. Attendre que MySQL soit prêt
 echo -e "${YELLOW} Étape 7: Attente du démarrage de MySQL${NC}"
@@ -138,13 +138,13 @@ echo -e "${GREEN}╚════════════════════
 echo ""
 echo -e "${YELLOW} Actions importantes à faire maintenant:${NC}"
 echo -e "1. ${BLUE}Modifiez les mots de passe dans .env${NC}"
-echo -e "2. ${BLUE}Redémarrez les conteneurs: docker-compose restart${NC}"
+echo -e "2. ${BLUE}Redémarrez les conteneurs: docker compose restart${NC}"
 echo -e "3. ${BLUE}Vérifiez que le port 3306 n'est PAS accessible depuis l'extérieur${NC}"
 echo -e "4. ${BLUE}Configurez votre pare-feu VPS pour bloquer le port 3306${NC}"
 echo ""
 echo -e "${YELLOW} Commandes utiles:${NC}"
-echo -e "- Logs backend: ${BLUE}docker logs -f tsarasoa_backend${NC}"
-echo -e "- Logs MySQL: ${BLUE}docker logs -f tsarasoa_mysql${NC}"
-echo -e "- Accès MySQL: ${BLUE}docker exec -it tsarasoa_mysql mysql -utsarasoa_user -p${NC}"
-echo -e "- Redémarrer: ${BLUE}docker-compose restart${NC}"
+echo -e "- Logs backend: ${BLUE} docker logs -f tsarasoa_backend${NC}"
+echo -e "- Logs MySQL: ${BLUE} docker logs -f tsarasoa_mysql${NC}"
+echo -e "- Accès MySQL: ${BLUE} docker exec -it tsarasoa_mysql mysql -utsarasoa_user -p${NC}"
+echo -e "- Redémarrer: ${BLUE} docker compose restart${NC}"
 echo ""

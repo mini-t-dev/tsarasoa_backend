@@ -157,12 +157,12 @@ jobs:
             EOFCHARSET
             fi
             
-            # Rebuild et restart avec docker-compose
+            # Rebuild et restart avec docker compose
             echo "Reconstruction de l'image backend..."
-            docker-compose build --no-cache backend
+            docker compose build --no-cache backend
             
             echo "Redémarrage des services..."
-            docker-compose up -d
+            docker compose up -d
             
             echo "Attente du démarrage (30s)..."
             sleep 30
@@ -195,7 +195,7 @@ jobs:
               echo "Le backend est en cours d'exécution"
               echo ""
               echo "Statut des conteneurs:"
-              docker-compose ps
+              docker compose ps
               echo ""
               echo "Derniers logs du backend:"
               docker logs tsarasoa_backend --tail 30
