@@ -37,7 +37,8 @@ const corsOption = {
             "https://www.admin.tsarasoa.com",
             "capacitor://localhost",
             "https://localhost",
-            "http://localhost"
+            "http://localhost",
+            "https://script.google.com"
           ]
         : [
             "http://localhost:5173",
