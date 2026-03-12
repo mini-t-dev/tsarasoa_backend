@@ -118,6 +118,7 @@ app.use("/api/dashboard", require("./routes/dashboard.route"));
 app.use("/api/calendrier", require("./routes/calendrier.routes"));
 app.use("/api/bar", require("./routes/bar.route"));
 app.use("/api/commentaire", require("./routes/commentaire.routes"));
+app.use("/api/backup", require("./routes/backup.routes"));
 
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
