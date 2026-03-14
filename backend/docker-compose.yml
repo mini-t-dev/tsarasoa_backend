@@ -30,6 +30,8 @@ services:
       interval: 10s
       start_period: 30s
 
+  
+  
   # Backend Node.js
   backend:
     build: .
@@ -58,7 +60,35 @@ services:
       mysql:
         condition: service_healthy
     command: node src/server.js
-
+  
+  
+  # ─── Backup automatique MySQL ─────────────────────────────
+  backup:
+    build:
+      context: ./backup
+      dockerfile: Dockerfile
+    container_name: tsarasoa_backup
+    restart: unless-stopped
+    stop_signal: SIGKILL    
+    stop_grace_period: 5s  
+    environment:
+      MYSQL_HOST: mysql                          
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: tsarasoa_lodge
+      MYSQL_USER: tsarasoa_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-VotreMotDePasseSecurise2024!}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      TZ: Indian/Antananarivo                   
+    volumes:
+      - ./backups:/backups   
+      - ~/.config/rclone/rclone.conf:/root/.config/rclone/rclone.conf:ro                     
+    networks:
+      - tsarasoa_backend_network                
+    depends_on:
+      mysql:
+        condition: service_healthy
+        
+        
 networks:
   tsarasoa_backend_network:
     driver: bridge
