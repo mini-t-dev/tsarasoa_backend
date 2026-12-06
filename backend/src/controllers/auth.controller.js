@@ -78,6 +78,14 @@ exports.login = async (req, res) => {
     console.log("Attempting to compare with:", req.body.mot_de_passe);
 
     // Check password
+
+    /* juste teste verification de mot de passe pour le dev 
+    const isPasswordValid = 
+      req.body.mot_de_passe = 
+      user.mot_de_passe
+    console.log("Password comparison result:", isPasswordValid);
+    */
+
     const isPasswordValid = await bcrypt.compare(
       req.body.mot_de_passe,
       user.mot_de_passe

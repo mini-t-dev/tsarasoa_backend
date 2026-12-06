@@ -38,6 +38,7 @@ const corsOption = {
             "capacitor://localhost",
             "https://localhost",
             "http://localhost",
+            "http://localhost:5173",
             "https://script.google.com"
           ]
         : [
@@ -94,7 +95,7 @@ app.use(
   })
 );
 
-// Utiliser la configuration CORS
+// Utiliser la configuration CORS//
 app.use(cors(corsOption));
 
 app.use(morgan("dev"));
