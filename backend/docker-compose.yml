@@ -41,7 +41,7 @@ services:
     #   - "5000:5000"
     environment:
       NODE_ENV: production
-      CORS_ORIGIN: https://tsarasoa.com,https://www.tsarasoa.com,https://admin.tsarasoa.com,https://www.admin.tsarasoa.com,https://localhost
+      CORS_ORIGIN: https://tsarasoa.com,https://tsarasoa-black.vercel.app,https://www.tsarasoa.com,https://admin.tsarasoa.com,https://www.admin.tsarasoa.com,https://localhost
       JWT_SECRET: ${JWT_SECRET:-your_jwt_secret_key_change_me}
       JWT_EXPIRATION: 24h
       DB_HOST: mysql
